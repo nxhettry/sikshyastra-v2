@@ -1,0 +1,186 @@
+/* Import once from the host app. Scoped styles: no framework or global body reset. */
+.sk-print{--sk-ink:#172941;--sk-accent:#2563eb;--sk-wash:#eef5ff;--sk-line:#cfdae6;--sk-muted:#62728a;--sk-paper:#fff;box-sizing:border-box;width:210mm;min-height:297mm;padding:12mm;background:var(--sk-paper);color:var(--sk-ink);font:10pt/1.4 Arial,"Noto Sans Devanagari",sans-serif;overflow-wrap:anywhere;position:relative;box-shadow:0 8px 30px rgba(23,41,65,.12);print-color-adjust:exact;-webkit-print-color-adjust:exact}
+.sk-print *{box-sizing:border-box}
+.sk-print h1,.sk-print h2,.sk-print h3,.sk-print p{margin:0}
+.sk-print h2{font-size:1.14em}.sk-print h3{font-size:1em}.sk-print p{line-height:1.5}
+.sk-print small{display:block;color:var(--sk-muted);font-size:.82em;line-height:1.35;margin-top:2px}
+.sk-print.sk-a5{width:148mm;min-height:210mm;padding:8mm;font-size:8.4pt}
+.sk-print.sk-a4.sk-landscape{width:297mm;min-height:210mm}
+.sk-print.sk-a5.sk-landscape{width:210mm;min-height:148mm}
+.sk-print.sk-modern{--sk-ink:#152a49;--sk-accent:#2563eb;--sk-wash:#eaf2ff;--sk-line:#cddcee}
+.sk-print.sk-classic{--sk-ink:#243648;--sk-accent:#334f67;--sk-wash:#edf1f4;--sk-line:#98aaba;font-family:Georgia,"Noto Serif Devanagari",serif;border:1.2mm double #344b61}
+.sk-print.sk-minimal{--sk-ink:#1e3835;--sk-accent:#267766;--sk-wash:#eff7f4;--sk-line:#cbdcd5;padding:13mm}
+.sk-print.sk-compact{--sk-ink:#3a3027;--sk-accent:#b36c36;--sk-wash:#fff4e9;--sk-line:#e4cbb7;padding:7mm;line-height:1.24;font-size:9pt}
+.sk-print.sk-premium{--sk-ink:#10283c;--sk-accent:#ae8242;--sk-wash:#faf4e9;--sk-line:#cdbb9e;border:1.1mm double #ae8242;background:linear-gradient(180deg,#fffdf8,#fff 19%)}
+.sk-print.sk-a5.sk-minimal{padding:8mm}.sk-print.sk-a5.sk-compact{padding:6mm}
+.sk-header{display:grid;grid-template-columns:18mm minmax(0,1fr);gap:3mm;align-items:center;padding:0 0 4mm;border-bottom:2px solid var(--sk-accent);margin:0 0 5mm}
+.sk-school-logo-wrap{width:17mm;height:17mm;display:flex;align-items:center;justify-content:center}
+.sk-logo{max-width:100%;max-height:100%;object-fit:contain}
+.sk-logo-placeholder{width:15mm;height:15mm;border:1px solid var(--sk-line);border-radius:50%;display:grid;place-items:center;font-size:18pt;color:var(--sk-accent)}
+.sk-school-details{text-align:center;min-width:0;padding-right:10mm}
+.sk-school-details h1{font-size:1.53em;line-height:1.18;font-weight:800;overflow-wrap:anywhere}
+.sk-school-prefix{display:block;font-size:.8em;font-weight:600;letter-spacing:.04em;line-height:1.2;margin-bottom:.6mm}
+.sk-school-details p{font-size:.78em;margin-top:1mm;color:var(--sk-muted)}
+.sk-motto{font-style:italic}.sk-eyebrow{color:var(--sk-accent);font-size:.72em;letter-spacing:.14em;font-weight:700;margin-bottom:1mm}
+.sk-document-caption{grid-column:1/-1;text-align:center;background:var(--sk-wash);color:var(--sk-accent);font-weight:800;text-transform:uppercase;font-size:1em;letter-spacing:.06em;padding:1.9mm 3mm;margin-top:2mm}
+.sk-header-left .sk-school-details{text-align:left}.sk-header-left .sk-document-caption{text-align:left}
+.sk-a5 .sk-header{grid-template-columns:13mm minmax(0,1fr);gap:2mm}.sk-a5 .sk-school-logo-wrap{width:12mm;height:12mm}.sk-a5 .sk-school-details{padding-right:0}.sk-a5 .sk-school-details h1{font-size:1.25em}
+.sk-classic .sk-header{border-bottom:2px double var(--sk-accent)}.sk-classic .sk-document-caption{background:none;border:1px solid var(--sk-accent);letter-spacing:.08em}
+.sk-minimal .sk-header{border-bottom:1px solid var(--sk-accent)}.sk-minimal .sk-document-caption{background:transparent;border-top:1px solid var(--sk-line);color:var(--sk-ink);letter-spacing:.03em}
+.sk-compact .sk-header{grid-template-columns:12mm 1fr;margin-bottom:2mm;padding-bottom:2mm}.sk-compact .sk-school-logo-wrap{width:12mm;height:12mm}.sk-compact .sk-school-details h1{font-size:1.2em}.sk-compact .sk-school-details p{margin-top:0}.sk-compact .sk-document-caption{padding:1mm;margin-top:1mm}
+.sk-premium .sk-header{border-bottom:2px solid var(--sk-accent)}.sk-premium .sk-document-caption{background:var(--sk-ink);color:#fff}
+.sk-premium-kicker{letter-spacing:.19em;text-align:center;color:var(--sk-accent);font-size:.7em;margin-bottom:4mm;font-weight:700}
+.sk-print .sk-meta{display:grid;grid-template-columns:1.5fr 1fr;gap:4mm;margin:3mm 0 5mm}
+.sk-student-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:2mm 4mm;align-content:start}
+.sk-meta-right{display:grid;grid-template-columns:1fr;gap:2mm}
+.sk-field{min-width:0;font-size:.9em;display:flex;flex-direction:column;gap:.3mm}.sk-field>span{color:var(--sk-muted);font-size:.82em}.sk-field>strong{font-weight:700;overflow-wrap:anywhere}
+.sk-table{border-collapse:collapse;width:100%;table-layout:fixed;font-size:.88em;margin:3mm 0 4mm}
+.sk-table th,.sk-table td{border:1px solid var(--sk-line);padding:2mm;vertical-align:middle;overflow-wrap:anywhere;text-align:left}
+.sk-table thead th{background:var(--sk-wash);color:var(--sk-ink);font-weight:800}
+.sk-table tbody tr:nth-child(even){background:rgba(110,130,160,.045)}
+.sk-table tr{break-inside:avoid}.sk-table thead{display:table-header-group}
+.sk-table .sk-index{width:9mm}.sk-fee-table th:nth-child(3),.sk-fee-table th:nth-child(4){width:26mm}
+.sk-print .sk-num{text-align:right;font-variant-numeric:tabular-nums}
+.sk-fee-table td:nth-child(2){font-weight:600}.sk-a5 .sk-fee-table th:nth-child(3),.sk-a5 .sk-fee-table th:nth-child(4){width:21mm}
+.sk-totals{margin-left:auto;width:min(78mm,100%);font-variant-numeric:tabular-nums;font-size:.9em}
+.sk-totals>div{display:flex;justify-content:space-between;gap:4mm;padding:1.6mm 2mm;border-bottom:1px solid var(--sk-line)}
+.sk-totals span{color:var(--sk-muted)}.sk-totals b{text-align:right}
+.sk-totals .sk-total-important{background:var(--sk-wash);color:var(--sk-ink);font-size:1.09em}
+.sk-totals .sk-total-important span{color:var(--sk-ink);font-weight:700}
+.sk-modern-duo{display:grid;grid-template-columns:minmax(0,1fr) minmax(36mm,.45fr);gap:4mm;align-items:start;margin-bottom:2mm}
+.sk-modern-duo .sk-meta{display:block;margin:0}.sk-modern-duo .sk-meta .sk-student-fields{margin-bottom:2mm}
+.sk-amount-hero{background:var(--sk-ink);color:#fff;padding:4mm;display:flex;flex-direction:column;gap:2mm;align-self:start;border-radius:1.5mm}
+.sk-amount-hero span{font-size:.7em;letter-spacing:.09em}.sk-amount-hero strong{font-size:1.25em;overflow-wrap:anywhere}
+.sk-totals-row{display:flex;justify-content:space-between;gap:5mm;align-items:flex-start}
+.sk-soft-panel{background:var(--sk-wash);padding:3mm;flex:1;color:var(--sk-muted);font-size:.82em}
+.sk-soft-panel .sk-field{margin-bottom:2mm}
+.sk-void{position:absolute;left:13%;right:13%;top:40%;transform:rotate(-23deg);border:2px solid #b91c1c;color:#b91c1c;font-size:24pt;font-weight:900;letter-spacing:.08em;text-align:center;padding:3mm;opacity:.45;pointer-events:none;z-index:1}
+.sk-footer{border-top:1px solid var(--sk-line);margin-top:8mm;padding-top:2mm;display:flex;justify-content:space-between;gap:4mm;color:var(--sk-muted);font-size:.77em;break-inside:avoid}
+.sk-signature{margin-top:12mm;width:46mm;max-width:100%;border-top:1px solid var(--sk-ink);padding-top:1mm;font-size:.8em;text-align:center;break-inside:avoid}
+.sk-signature-pair{display:flex;justify-content:space-between;gap:8mm}
+.sk-classic-rule{display:flex;justify-content:space-between;font-size:.88em;font-weight:700;border-bottom:1px solid var(--sk-line);padding-bottom:2mm;margin-bottom:4mm}
+.sk-classic-bottom{display:flex;justify-content:space-between;align-items:flex-end;gap:6mm;margin-top:4mm}
+.sk-classic-bottom p{max-width:58%;font-size:.83em;color:var(--sk-muted)}
+.sk-minimal-caption{display:flex;justify-content:space-between;gap:4mm;align-items:center;padding:2mm 0;border-bottom:1px solid var(--sk-line);margin-bottom:4mm;font-size:.9em}
+.sk-minimal-caption span{color:var(--sk-muted)}.sk-minimal .sk-table th,.sk-minimal .sk-table td{border-left:0;border-right:0}
+.sk-minimal .sk-table tbody tr:nth-child(even){background:transparent}
+.sk-compact .sk-table{font-size:.84em;margin:2mm 0}.sk-compact .sk-table th,.sk-compact .sk-table td{padding:1.1mm}
+.sk-compact .sk-student-fields{gap:1mm 3mm}
+.sk-compact .sk-field{font-size:.83em}.sk-compact-identity{display:flex;justify-content:space-between;gap:4mm;margin:2mm 0}.sk-compact-ref{text-align:right;display:flex;flex-direction:column;font-size:.8em}
+.sk-compact-totals .sk-totals{width:min(67mm,100%)}.sk-compact-totals .sk-totals>div{padding:1mm}
+.sk-compact-ending{display:flex;justify-content:space-between;align-items:flex-end;gap:5mm;font-size:.83em;color:var(--sk-muted)}
+.sk-section-label{font-weight:800;font-size:.79em;letter-spacing:.12em;text-transform:uppercase;color:var(--sk-accent);border-bottom:1px solid var(--sk-accent);padding:2mm 0;margin:5mm 0 2mm}
+.sk-premium-end{display:flex;justify-content:space-between;gap:7mm;align-items:flex-end;font-size:.85em;margin-top:4mm}
+.sk-premium-end>div{flex:1}.sk-premium-end p{margin:2mm 0}
+.sk-meta-bar{display:flex;flex-wrap:wrap;gap:2mm 5mm;justify-content:space-between;align-items:center;padding:3mm;background:var(--sk-wash);margin:3mm 0 5mm;font-size:.87em}
+.sk-meta-bar b{color:var(--sk-ink)}.sk-meta-bar span{color:var(--sk-muted)}
+.sk-routine-grid th{text-transform:capitalize}.sk-routine-grid th:first-child{width:24mm}.sk-routine-grid td,.sk-routine-grid th{text-align:center}
+.sk-routine-grid strong{display:block}.sk-routine-grid .sk-break{background:var(--sk-wash);font-weight:800;letter-spacing:.09em;color:var(--sk-accent)}
+.sk-routine-bottom{display:flex;align-items:flex-end;justify-content:space-between;gap:4mm;font-size:.83em;color:var(--sk-muted)}
+.sk-note{font-size:.85em;color:var(--sk-muted);border-left:2px solid var(--sk-accent);padding:2mm 3mm;margin:4mm 0!important;background:var(--sk-wash)}
+.sk-exam-table th:nth-child(2){width:31mm}.sk-exam-table th:last-child{width:19mm}.sk-exam-table th:nth-last-child(2){width:38mm}
+.sk-instructions{background:var(--sk-wash);padding:3mm;margin:4mm 0;break-inside:avoid;font-size:.86em}
+.sk-instructions b{color:var(--sk-ink)}.sk-instructions ol{margin:2mm 0 0;padding-left:5mm}.sk-instructions li{margin:1mm 0}
+.sk-exam-timeline{margin:5mm 0;display:grid;grid-template-columns:1fr;gap:3mm}
+.sk-exam-event{display:grid;grid-template-columns:34mm 1fr;gap:4mm;border:1px solid var(--sk-line);break-inside:avoid}
+.sk-exam-event-date{background:var(--sk-ink);color:white;padding:3mm}.sk-exam-event-date small{color:#e1e5ee}
+.sk-exam-event>div:last-child{padding:3mm}.sk-event-index{font-size:.65em;letter-spacing:.1em;color:var(--sk-accent)}
+.sk-admit-top{display:flex;justify-content:space-between;align-items:center;gap:4mm;background:var(--sk-wash);padding:3mm;margin:4mm 0}
+.sk-admit-top p{font-size:.8em;color:var(--sk-muted);margin-top:1mm}
+.sk-symbol{border:1px solid var(--sk-accent);background:var(--sk-wash);padding:3mm;display:flex;flex-direction:column;gap:1mm;min-width:33mm;text-align:center}
+.sk-symbol span{font-size:.66em;letter-spacing:.08em;color:var(--sk-muted)}.sk-symbol strong{font-size:1.18em;overflow-wrap:anywhere}
+.sk-admit-identity{display:flex;gap:5mm;justify-content:space-between;align-items:flex-start;margin:4mm 0}
+.sk-admit-identity .sk-student-fields{flex:1}.sk-photo{height:35mm;width:28mm;border:1px solid var(--sk-line);flex:0 0 auto;display:grid;place-items:center;background:#f6f8fa;color:var(--sk-muted);font-size:.72em;text-align:center}
+.sk-photo img{width:100%;height:100%;object-fit:cover}
+.sk-compact-id .sk-admit-identity{margin:0}.sk-compact-id .sk-photo{height:24mm;width:19mm}
+.sk-compact-id .sk-student-fields{grid-template-columns:1fr}
+.sk-a5 .sk-table{font-size:.78em}.sk-a5 .sk-table td,.sk-a5 .sk-table th{padding:1.25mm}
+.sk-a5 .sk-exam-table th:nth-child(2){width:23mm}.sk-a5 .sk-exam-table th:last-child{width:13mm}.sk-a5 .sk-exam-table th:nth-last-child(2){width:29mm}
+.sk-a5 .sk-student-fields{gap:1.5mm}.sk-a5 .sk-photo{width:23mm;height:30mm}
+.sk-a5 .sk-amount-hero{padding:2.5mm}.sk-a5 .sk-amount-hero strong{font-size:1.05em}.sk-a5 .sk-modern-duo{grid-template-columns:minmax(0,1fr) minmax(29mm,.45fr)}
+.sk-a5 .sk-totals{width:min(65mm,100%)}.sk-a5 .sk-footer{margin-top:5mm}
+.sk-a5 .sk-routine-grid th:first-child{width:17mm}
+.sk-a5.sk-portrait .sk-routine-grid{font-size:.7em}
+.sk-a5 .sk-signature{margin-top:8mm;width:36mm}
+.sk-report-table th:nth-child(2){width:auto}.sk-report-table .sk-num{width:13mm}
+.sk-report-summary{display:flex;justify-content:space-between;gap:5mm;align-items:flex-start;margin:3mm 0}
+.sk-report-summary .sk-totals{margin-left:0;flex:0 0 62mm}
+.sk-report-meta{flex:1;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:2mm 4mm;align-content:start}
+.sk-report-identity{margin:4mm 0}
+.sk-report-signatures{margin-top:10mm}
+.sk-a5 .sk-report-summary{flex-direction:column}
+.sk-a5 .sk-report-summary .sk-totals{width:100%}
+/* Admit card batch: the sheet is a bare page split into equal slots; each slot carries its own variant frame so cut cards stand alone. */
+.sk-admitCardBatch.sk-print{padding:0!important;border:0!important;background:#fff!important}
+.sk-batch-sheet{height:100%;display:grid;grid-template-rows:minmax(0,1fr)}
+.sk-batch-2up{grid-template-rows:repeat(2,minmax(0,1fr))}
+.sk-batch-slot{position:relative;min-height:0;padding:5mm}
+.sk-batch-2up .sk-batch-slot+.sk-batch-slot::before{content:"";position:absolute;left:0;right:0;top:0;border-top:1px dashed #9aa7b6}
+.sk-batch-2up .sk-batch-slot+.sk-batch-slot::after{content:"\2702";position:absolute;left:6mm;top:0;transform:translateY(-50%);padding:0 1mm;background:#fff;color:#7d8a9a;font-size:10pt;line-height:1}
+.sk-batch-card{height:100%;padding:6mm;overflow:hidden;background:var(--sk-paper);border:1px solid var(--sk-line)}
+.sk-batch-card>.sk-fit-content{min-height:calc(100% - 3mm);display:flex;flex-direction:column}
+.sk-batch-card .sk-signature-pair{margin-top:auto}
+.sk-modern .sk-batch-card{border-radius:2mm}
+.sk-classic .sk-batch-card{border:1mm double #344b61}
+.sk-compact .sk-batch-card{padding:4.5mm}
+.sk-premium .sk-batch-card{border:1mm double #ae8242;background:linear-gradient(180deg,#fffdf8,#fff 19%)}
+.sk-a5 .sk-batch-slot{padding:4mm}.sk-a5 .sk-batch-card{padding:5mm}.sk-a5.sk-compact .sk-batch-card{padding:4mm}
+.sk-batch-2up .sk-batch-card{font-size:8.6pt}
+.sk-batch-2up .sk-header{grid-template-columns:13mm minmax(0,1fr);gap:2mm;margin-bottom:2.5mm;padding-bottom:2mm}
+.sk-batch-2up .sk-school-logo-wrap{width:12mm;height:12mm}
+.sk-batch-2up .sk-school-details{padding-right:0}.sk-batch-2up .sk-school-details h1{font-size:1.3em}
+.sk-batch-2up .sk-document-caption{padding:1.2mm 3mm;margin-top:1.5mm}
+.sk-batch-2up .sk-admit-top{padding:2mm 3mm;margin:2.5mm 0}
+.sk-batch-2up .sk-symbol{padding:1.8mm 3mm}
+.sk-batch-2up .sk-admit-identity{margin:2.5mm 0}
+.sk-batch-2up .sk-photo{width:22mm;height:27mm}
+.sk-batch-2up .sk-student-fields{gap:1.2mm 4mm}
+.sk-batch-2up .sk-table{margin:2mm 0;font-size:.84em}.sk-batch-2up .sk-table th,.sk-batch-2up .sk-table td{padding:1.1mm 1.6mm}
+.sk-batch-2up .sk-instructions{margin:2mm 0;padding:2mm 3mm}.sk-batch-2up .sk-instructions li{margin:.4mm 0}
+.sk-batch-card .sk-signature{margin-top:7mm}
+.sk-batch-2up .sk-signature{margin-top:6mm}
+/* Named page sizes are applied when the browser supports the CSS `page` property. */
+@page sk_a4_portrait{size:A4 portrait;margin:0}
+@page sk_a4_landscape{size:A4 landscape;margin:0}
+@page sk_a5_portrait{size:A5 portrait;margin:0}
+@page sk_a5_landscape{size:A5 landscape;margin:0}
+.sk-print.sk-a4.sk-portrait{page:sk_a4_portrait}
+.sk-print.sk-a4.sk-landscape{page:sk_a4_landscape}
+.sk-print.sk-a5.sk-portrait{page:sk_a5_portrait}
+.sk-print.sk-a5.sk-landscape{page:sk_a5_landscape}
+/* Fixed one-page sheets: height is locked to the paper, FitToPage shrinks content into it. */
+.sk-print{--sk-page-h:297mm}
+.sk-print.sk-a5,.sk-print.sk-a4.sk-landscape{--sk-page-h:210mm}
+.sk-print.sk-a5.sk-landscape{--sk-page-h:148mm}
+.sk-print.sk-fit-page{height:var(--sk-page-h);min-height:0;overflow:hidden;break-inside:avoid}
+.sk-fit-content{transform-origin:top left}
+.sk-print-stack{display:flex;flex-direction:column;gap:8mm}
+/* Ledger tables (gradesheet, marks sheet): flow across pages, so page margins come from @page and words are never split. */
+.sk-print.sk-ledger{min-height:0;overflow-wrap:normal;word-break:normal;hyphens:none}
+.sk-ledger-meta{display:flex;flex-wrap:wrap;justify-content:space-between;gap:1mm 6mm;padding:2mm 3mm;background:var(--sk-wash);margin:0 0 4mm;font-size:.9em;white-space:nowrap}
+.sk-ledger-meta span{color:var(--sk-muted)}.sk-ledger-meta b{color:var(--sk-ink)}
+.sk-ledger-fit{width:100%}
+.sk-ledger-table{border-collapse:collapse;width:100%;font-size:var(--sk-ledger-font,9pt);line-height:1.25;font-variant-numeric:tabular-nums}
+.sk-ledger-table th,.sk-ledger-table td{border:1px solid var(--sk-line);padding:.4em .5em;white-space:nowrap;text-align:center;vertical-align:middle}
+.sk-ledger-table thead th{background:var(--sk-wash);font-weight:800}
+.sk-ledger-table th.sk-ledger-wrap,.sk-ledger-table td.sk-ledger-wrap{white-space:normal;word-break:keep-all;overflow-wrap:normal;min-width:4em}
+.sk-ledger-table th small{display:block;margin-top:.2em;font-weight:600;font-size:.85em;color:var(--sk-muted);white-space:nowrap}
+.sk-ledger-table .sk-ledger-name{text-align:left}
+.sk-ledger-table tbody tr:nth-child(even){background:rgba(110,130,160,.045)}
+.sk-ledger-table tfoot td{background:var(--sk-wash);font-weight:700}
+.sk-ledger-table thead{display:table-header-group}.sk-ledger-table tfoot{display:table-row-group}
+.sk-ledger-table tr{break-inside:avoid}
+.sk-ledger-fail{color:#b91c1c;font-weight:700}
+.sk-ledger-summary{display:flex;flex-wrap:wrap;gap:2mm 6mm;margin-top:4mm;padding:2.5mm 3mm;border:1px solid var(--sk-line);font-size:.9em;break-inside:avoid;white-space:nowrap}
+.sk-ledger-summary span{color:var(--sk-muted)}.sk-ledger-summary b{color:var(--sk-ink);margin-left:1.5mm}
+.sk-ledger-closing{break-inside:avoid}.sk-ledger-signatures{margin-top:14mm;break-inside:avoid}.sk-ledger-signatures .sk-signature{margin-top:0;width:55mm}
+@media print{
+  .sk-print{width:100%!important;min-height:0!important;box-shadow:none!important;margin:0!important;break-after:page}
+  .sk-print.sk-fit-page{height:calc(var(--sk-page-h) - 1mm)!important}
+  .sk-print.sk-ledger{padding:0!important}
+  .sk-print-stack{display:block}
+  .sk-print:last-child{break-after:auto}
+  .sk-print .sk-header,.sk-print .sk-signature,.sk-print .sk-instructions,.sk-print .sk-footer{break-inside:avoid}
+  .sk-print .sk-table tr{break-inside:avoid}
+}
+.sk-print .sk-header.sk-header-no-logo{grid-template-columns:minmax(0,1fr)}.sk-print .sk-header-no-logo .sk-school-details{padding-right:0}

@@ -1,0 +1,12 @@
+node_modules
+dist
+.env
+.env.*
+my_pg_data
+.git
+.github
+coverage
+logs
+*.log
+Dockerfile*
+docker-compose*.yml

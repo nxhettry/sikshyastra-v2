@@ -1,0 +1,68 @@
+# Images are built and pushed by CI; this file only runs them. Deploys set
+# IMAGE_TAG to the commit SHA, so a rollback is `IMAGE_TAG=<sha> docker compose
+# -f docker-compose.prod.yml up -d api`.
+#
+# Do not add a top-level `name:` — the project name is derived from this
+# directory, and changing it would orphan the existing postgres_data volume.
+
+x-api-image: &api-image ${API_IMAGE:-ghcr.io/kree-mp/sikshyastra/backend}:${IMAGE_TAG:-latest}
+
+x-api-env: &api-env
+  env_file:
+    - .env
+  environment:
+    NODE_ENV: production
+    PORT: 8080
+    # Overrides whatever DATABASE_URL .env carries: inside the network the
+    # database is reachable at `postgres`, not localhost.
+    DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}
+
+services:
+  api:
+    <<: *api-env
+    image: *api-image
+    container_name: sikshyastra-api
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:8080/health/ready || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+    ports:
+      - "127.0.0.1:8080:8080"
+
+  # One-shot: `docker compose -f docker-compose.prod.yml run --rm -T migrate`.
+  # The profile keeps it out of `up`, so a failed migration fails the deploy
+  # rather than crash-looping the API under its restart policy.
+  migrate:
+    <<: *api-env
+    image: *api-image
+    profiles: ["tools"]
+    restart: "no"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    command: ["npx", "prisma", "migrate", "deploy"]
+
+  postgres:
+    image: postgres:17-alpine
+    container_name: sikshyastra-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  postgres_data:

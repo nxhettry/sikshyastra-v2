@@ -1,0 +1,410 @@
+<title>Sikshyastra CTEVT Readiness</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Libre+Caslon+Text:wght@400;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: a reference document for the product team and CTEVT stakeholders
+   IDEA a central-bank style bulletin: findings first, ruled tables, one sober teal
+   PICTURE a tally of every CTEVT requirement area, one block each, coloured by verdict
+   COLOUR white ground, ink #14161a, deep teal lead, amber and red for partial and gap
+   TYPE Libre Caslon Text for headings + Inter for text
+   LAYOUT title and finding across the top, tally beneath full width; sticky section nav; phone stacks */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0d1416);--ink:light-dark(#14161a,#e7ecec);--ink2:light-dark(#4b5258,#a9b4b6);--rule:light-dark(#dde1e3,#26333a);--soft:light-dark(#f3f6f6,#13202a);--teal:light-dark(#0b5d63,#4fb3b9);--onpar:light-dark(#6fa3a6,#2f7d82);--part:light-dark(#b9811a,#d9a440);--gap:light-dark(#b23a3a,#e06a6a);--none:light-dark(#c9ced1,#3a474d)}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Libre Caslon Text",Georgia,serif;font-weight:700;letter-spacing:-.01em;line-height:1.15;margin:0}
+h1{font-size:clamp(32px,4.6vw,48px)}
+h2{font-size:clamp(26px,3vw,34px);margin-bottom:8px}
+h3{font-size:20px;margin:28px 0 10px}
+p{margin:0 0 12px;max-width:72ch}
+.band{padding-block:clamp(28px,4vw,56px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1240px;margin:0 auto}
+.lede{font-size:18px;color:var(--ink2);max-width:80ch;margin-top:14px}
+.meta{font-size:14px;color:var(--ink2);margin-top:10px}
+.figs{display:grid;grid-template-columns:repeat(auto-fit,minmax(10em,1fr));gap:0;border-top:2px solid var(--ink);margin-top:26px}
+.figs div{padding:12px 14px 10px 0;border-bottom:1px solid var(--rule)}
+.figs b{display:block;font:700 clamp(28px,3.4vw,38px)/1.1 "Libre Caslon Text",Georgia,serif;white-space:nowrap}
+.figs span{font-size:14px;color:var(--ink2)}
+.tally{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:18px;margin-top:26px}
+.tcol h4{margin:0 0 8px;font-size:15px;display:flex;justify-content:space-between;border-bottom:2px solid currentColor;padding-bottom:4px}
+.tcol .blocks{display:flex;flex-wrap:wrap;gap:4px}
+.blk{font-size:13px;line-height:1.25;padding:6px 8px;border-radius:3px;color:#fff;flex:1 1 9em}
+.v-ahead{background:var(--teal)}.v-onpar{background:var(--onpar)}.v-partial{background:var(--part)}.v-gap{background:var(--gap)}
+.c-ahead{color:var(--teal)}.c-onpar{color:var(--onpar)}.c-partial{color:var(--part)}.c-gap{color:var(--gap)}
+nav.sec{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var(--bg);border-block:1px solid var(--rule);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+body::before{content:"";position:fixed;top:0;left:0;right:0;height:env(safe-area-inset-top,0px);background:var(--bg);z-index:6}
+nav.sec .wrap{display:flex;gap:4px;overflow-x:auto}
+nav.sec a{padding:12px 12px;color:var(--ink2);text-decoration:none;font-size:15px;font-weight:600;white-space:nowrap;border-bottom:3px solid transparent}
+nav.sec a:hover{color:var(--ink)}
+nav.sec a.on{color:var(--teal);border-bottom-color:var(--teal)}
+section.band{border-bottom:1px solid var(--rule);scroll-margin-top:48px}
+.kicker{font-size:15px;color:var(--teal);font-weight:600;margin-bottom:6px}
+.scale{display:grid;grid-template-columns:repeat(auto-fit,minmax(12em,1fr));gap:8px;margin:16px 0 8px}
+.scale div{background:var(--soft);padding:10px 12px;border-left:4px solid var(--c);font-size:14px}
+.scale b{display:block;font-size:15px}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,330px),1fr));gap:14px}
+.card{border:1px solid var(--rule);border-radius:6px;padding:14px 16px;background:var(--bg)}
+.card .hd{display:flex;justify-content:space-between;gap:10px;align-items:baseline}
+.card .hd strong{font-size:16px}
+.score{font:700 20px/1 "Libre Caslon Text",Georgia,serif;white-space:nowrap}
+.bar{height:6px;background:var(--soft);border-radius:3px;margin:8px 0 10px;overflow:hidden}
+.bar i{display:block;height:100%}
+.card ul{margin:0;padding-left:18px;font-size:14.5px}
+.card li{margin-bottom:3px}
+.miss{font-size:14px;color:var(--ink2);margin-top:8px;border-top:1px dashed var(--rule);padding-top:7px}
+.miss b{color:var(--ink)}
+.grp{font:700 15px/1.3 Inter,sans-serif;color:var(--ink2);margin:26px 0 10px;border-bottom:1px solid var(--rule);padding-bottom:4px}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:14.5px}
+th{text-align:left;font-weight:600;border-bottom:2px solid var(--ink);padding:8px 10px 6px 0;vertical-align:bottom}
+td{border-bottom:1px solid var(--rule);padding:9px 10px 9px 0;vertical-align:top}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.pill{display:inline-block;font-size:12.5px;font-weight:600;color:#fff;padding:2px 8px;border-radius:10px;white-space:nowrap}
+.flow{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:0;margin:16px 0 10px}
+.flow div{background:var(--teal);color:#fff;padding:14px 18px 14px 26px;clip-path:polygon(0 0,calc(100% - 14px) 0,100% 50%,calc(100% - 14px) 100%,0 100%,14px 50%);font-weight:600}
+.flow div:first-child{clip-path:polygon(0 0,calc(100% - 14px) 0,100% 50%,calc(100% - 14px) 100%,0 100%);padding-left:16px}
+.flow small{display:block;font-weight:400;font-size:13px;opacity:.9;line-height:1.35;margin-top:4px}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:28px}
+.note{font-size:14px;color:var(--ink2);background:var(--soft);padding:10px 14px;border-left:4px solid var(--teal);margin:14px 0;max-width:none}
+.tag{font-size:12px;font-weight:600;padding:1px 7px;border-radius:9px;border:1px solid currentColor;white-space:nowrap}
+.t-have{color:var(--teal)}.t-extend{color:var(--part)}.t-build{color:var(--gap)}.t-extra{color:var(--onpar)}
+.mod{display:flex;justify-content:space-between;gap:10px;padding:7px 0;border-bottom:1px solid var(--rule);font-size:14.5px}
+.mod span:first-child{flex:1}
+.phase{border-top:3px solid var(--c);padding-top:10px}
+.phase ol{padding-left:20px;margin:6px 0 0;font-size:14.5px}
+.phase li{margin-bottom:5px}
+footer{font-size:13px;color:var(--ink2)}
+@media(max-width:900px){.tally{grid-template-columns:repeat(2,minmax(0,1fr))}.two{grid-template-columns:minmax(0,1fr)}.flow{grid-template-columns:minmax(0,1fr)}.flow div,.flow div:first-child{clip-path:none;padding:10px 14px;border-bottom:2px solid var(--bg)}}
+@media(max-width:600px){table{font-size:13px}th,td{padding:6px 4px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--rule)}.stack td{display:flex;justify-content:space-between;gap:12px;border:0;padding:3px 0;text-align:right}.stack td::before{content:attr(data-l);font-weight:600;text-align:left;flex:0 0 7.5em}.tally{grid-template-columns:minmax(0,1fr)}}
+</style>
+
+<header class="band">
+  <div class="wrap">
+    <div class="kicker">Sikshyastra · readiness for CTEVT colleges of Nepal</div>
+    <h1>Sikshyastra leads on finance and operations, but still lacks CTEVT's exam rules, dropout tracking and government data exchange</h1>
+    <p class="lede" id="lede"></p>
+    <p class="meta">Prepared 4 December 2026 (Mangsir 2083) from the Sikshyastra source code, the handwritten requirement note, and the TITI reference prototype at tmis.titi.org.np/sms.</p>
+    <div class="figs" id="figs"></div>
+    <div class="tally" id="tally"></div>
+  </div>
+</header>
+
+<nav class="sec" aria-label="Sections"><div class="wrap">
+  <a href="#ours">1 · Our system</a>
+  <a href="#ctevt">2 · CTEVT requirements</a>
+  <a href="#compare">3 · Comparison</a>
+  <a href="#target">4 · Target system</a>
+</div></nav>
+
+<section class="band" id="ours"><div class="wrap">
+  <h2>1. Sikshyastra today: 36 modules, strongest in finance, exams and student records</h2>
+  <p>Sikshyastra is a multi-school (SaaS) management system. The backend runs Express, Prisma and PostgreSQL, the web app runs Next.js and doubles as an installable app (PWA) for students, parents and teachers, and it deploys with Docker to a VPS. Each school can switch modules on or off, and each role sees only what its permissions allow.</p>
+  <h3>How to read the 1–100 score</h3>
+  <p>Each score combines two things: how complete the module's features are, and how refined they are (workflows, validation, printing, permissions, audit trail). The scores come from reading the code, not from timed testing in a live school.</p>
+  <div class="scale">
+    <div style="--c:var(--gap)"><b>0–30 · Missing or stub</b>Menu entry, placeholder, or data fields only</div>
+    <div style="--c:var(--part)"><b>31–60 · Partial</b>Core flow works; important parts missing</div>
+    <div style="--c:var(--onpar)"><b>61–80 · Usable</b>Runs daily work; known gaps remain</div>
+    <div style="--c:var(--teal)"><b>81–100 · Mature</b>Complete, audited, printable, permissioned</div>
+  </div>
+  <p class="note">Quality caveat: the codebase has only 8 automated test files (mostly attendance and biometric). No score above 86 is given, because most modules have no regression tests.</p>
+  <div id="ourMods"></div>
+</div></section>
+
+<section class="band" id="ctevt"><div class="wrap">
+  <h2>2. What CTEVT colleges need: the whole student lifecycle, run to CTEVT's own exam rules</h2>
+  <p>There are two sources. The handwritten note sets the goal: <b>digitise each student's record</b> through the full lifecycle, with eight core modules. The TITI reference prototype (TMIS / SMIS) is a demo app with sample data for "Purwanchal Technical Institute, Dhankuta (CTEVT/INST/0142)". It lists 28 modules and 19 examination sub-modules, and it states CTEVT's exam rules in detail. Its screens hold sample data in memory, so it shows what is expected, not a working reference implementation.</p>
+  <h3>Student lifecycle (from the requirement note)</h3>
+  <div class="flow">
+    <div>Admission<small>Entrance, merit, enrolment into program and batch</small></div>
+    <div>Attendance<small>Daily class and staff attendance, eligibility threshold</small></div>
+    <div>Assessment<small>Internal assessment: class tests, assignments, practicals</small></div>
+    <div>Exam<small>Internal terminal exams, then CTEVT central exam registration</small></div>
+    <div>Graduation<small>Final result, clearance, certificates, alumni</small></div>
+  </div>
+  <h3>Eight core modules (from the requirement note)</h3>
+  <p id="coreList"></p>
+  <h3>Module catalogue (from the TITI reference prototype)</h3>
+  <div id="reqMods"></div>
+  <h3>CTEVT examination standard in detail</h3>
+  <p>The prototype's examination hub has 19 sub-modules: Add, View, Assign ECA marks, Assign exam subjects, Generate admit card, Student optional subjects, Generate exam routine, Assign marks, Settings, Exam report (overall), Top list report, Exam rules, General ledger, GPA ledger, Marks evaluation setting, Subject report, Aggregate ledger, Exam abbreviation, and Exam privilege. The rules behind them are below.</p>
+  <div class="two">
+    <div>
+      <h3>Grading scale and divisions</h3>
+      <div class="scroll"><table><thead><tr><th>Min %</th><th>Grade</th><th class="n">GP</th><th>Remark</th></tr></thead><tbody id="gradeT"></tbody></table></div>
+      <p class="meta" style="margin-top:10px">Divisions: Distinction ≥80%, First ≥65%, Second ≥50%, Pass ≥40%. GPA is weighted by subject credit hours. Grace marks: up to 3 marks, in at most 1 subject, only to reach the theory pass mark. Results to 2 decimal places, with an option to show rank.</p>
+    </div>
+    <div>
+      <h3>Internal assessment weighting</h3>
+      <div class="scroll"><table><thead><tr><th>Component</th><th>Applies to</th><th class="n">Weight</th></tr></thead><tbody id="evalT"></tbody></table></div>
+      <p class="meta" style="margin-top:10px">Term weighting in the aggregate ledger: Unit Test 10%, Mid-Term 20%, First Terminal 30%, Second Terminal 40%. Subject marks split theory and practical, each with its own full and pass marks, e.g. theory 80/32 + practical 20/8, or project work 100/40 (practical only).</p>
+    </div>
+  </div>
+  <div class="two">
+    <div>
+      <h3>Mark abbreviations</h3>
+      <div class="scroll"><table class="stack"><thead><tr><th>Code</th><th>Meaning</th><th>Effect</th></tr></thead><tbody id="abbrT"></tbody></table></div>
+    </div>
+    <div>
+      <h3>Exam types, eligibility and rules</h3>
+      <ul>
+        <li><b>Exam types:</b> Unit Test, Mid-Term, Terminal, Pre-board, Practical, Chance / Re-exam. Status moves Draft → Scheduled → Ongoing → Completed, then results are published.</li>
+        <li><b>Admit card eligibility:</b> at least 75% attendance and fee clearance. Students below the attendance threshold are marked NQ.</li>
+        <li><b>Symbol number</b> on every admit card, plus the exam rules printed on it: rules for before the exam, during the exam and malpractice, and the re-totalling window (7 days).</li>
+        <li><b>Routine generator:</b> skips Saturdays and holidays, puts elective papers in one shared slot, and supports a gap of several days between papers.</li>
+        <li><b>Marks lock:</b> marks lock automatically after 7 days, unlocking takes two steps, and teachers enter marks only for their own subjects. Every action goes in an audit trail.</li>
+        <li><b>ECA grading</b> (A+ to D): Sports, Discipline, Cultural, Leadership, Community Service.</li>
+      </ul>
+    </div>
+  </div>
+  <h3>Exam privilege matrix</h3>
+  <div class="scroll"><table><thead id="privH"></thead><tbody id="privT"></tbody></table></div>
+  <h3>CTEVT-specific data the system must hold</h3>
+  <ul>
+    <li><b>Institute:</b> name, CTEVT establishment code (e.g. CTEVT/INST/0142), district, province, type (Constituent / Affiliated / Partnership), principal, academic year in Bikram Sambat (BS), "Affiliated to CTEVT, Sanothimi".</li>
+    <li><b>Program taxonomy:</b> program code (DCE, DEE, DCOM, PDEL, DAGR…), trade (Engineering, Agriculture, Health…), level (Diploma, 6 semesters / Pre-Diploma, 3 semesters), seats per intake, and batches by BS intake year.</li>
+    <li><b>Student:</b> registration number, program, level, batch, semester, section, status (Active / Graduated / Dropout / On Leave), dropout reason, attendance %, fee status, guardian, blood group, counselling flag.</li>
+    <li><b>Curriculum:</b> subjects per program and semester with codes, credit hours, theory/practical full and pass marks, and elective groups.</li>
+    <li><b>Government exchange:</b> IEMIS datasets (student enrolment, staff roster, dropout register, fee collection summary) with sync status, pending records, field mapping and a submission log, plus CTEVT central exam registration per program and batch (eligible, registered, pending, sync status).</li>
+  </ul>
+</div></section>
+
+<section class="band" id="compare"><div class="wrap">
+  <h2>3. Comparison: ahead on 10 areas, short of the standard on most CTEVT-specific ones</h2>
+  <p id="cmpLede"></p>
+  <div class="scroll"><table class="stack"><thead><tr><th>Requirement</th><th>What CTEVT expects</th><th>Sikshyastra today</th><th class="n">Score</th><th>Verdict</th></tr></thead><tbody id="cmpT"></tbody></table></div>
+  <div class="two" style="margin-top:28px">
+    <div>
+      <h3>Where we are ahead</h3>
+      <ul id="aheadL"></ul>
+    </div>
+    <div>
+      <h3>Where we need to work, in priority order</h3>
+      <ol id="workL"></ol>
+    </div>
+  </div>
+</div></section>
+
+<section class="band" id="target"><div class="wrap">
+  <h2>4. The target system: CTEVT's full catalogue, plus everything Sikshyastra already does beyond it</h2>
+  <p>Once the gaps close, Sikshyastra becomes a CTEVT-ready college management system. It would cover all 28 reference modules and every exam rule, and keep the extra depth TMIS does not have: double-entry accounting, real biometric devices, multi-school hosting, family apps and a print engine. Each module below is tagged by what it needs.</p>
+  <p><span class="tag t-have">Have</span> ready as is &nbsp; <span class="tag t-extend">Extend</span> exists, needs CTEVT additions &nbsp; <span class="tag t-build">Build</span> new module &nbsp; <span class="tag t-extra">Extra</span> beyond the CTEVT reference</p>
+  <div class="cards" id="targetMods" style="margin-top:14px"></div>
+  <h3>The lifecycle in the finished system</h3>
+  <div class="scroll"><table class="stack"><thead><tr><th>Stage</th><th>Modules involved</th><th>What a college gets</th></tr></thead><tbody id="lifeT"></tbody></table></div>
+  <h3>Roadmap to get there</h3>
+  <div class="two" id="phases" style="grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr))"></div>
+  <p class="note">Target: every module at 80 or above, and the CTEVT-critical ones (exam engine, IEMIS export, dropout warning, CTEVT reports) at 85 or above with automated tests on grading and ledger calculations before any college pilot.</p>
+</div></section>
+
+<footer class="band"><div class="wrap">Sources: Sikshyastra repository (40 backend feature modules, 94 database models, 71 app pages, 47 permissions, 11 roles, 24 module toggles); the handwritten requirement note; the TITI TMIS/SMIS prototype at tmis.titi.org.np/sms (sample data, captured 4 Dec 2026). Scores are code-review estimates.</div></footer>
+
+<script>
+{
+const esc=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+const band=s=>s>80?'var(--teal)':s>60?'var(--onpar)':s>30?'var(--part)':'var(--gap)';
+const $=id=>document.getElementById(id);
+
+/* ---------- 1. Our modules: [group, name, score, [have], missing] ---------- */
+const OURS=[
+['Platform & access','Multi-school platform',82,['Platform admin console, school onboarding','24 per-school module toggles','Tenant-isolated data, maintenance mode','Docker + CI deploy to VPS'],'Subscription plans and usage limits'],
+['Platform & access','Login & account security',80,['Login, email password reset','Password expiry and reset cooldown','Bulk password reset'],'Two-factor login, active-session list'],
+['Platform & access','Roles & permissions',82,['11 roles incl. principal, coordinator, accountant, librarian, parent','47 permissions, web and mobile surfaces','Permission editor screen'],'CTEVT role presets (HOD, Exam Coordinator)'],
+['Academic setup','Academic year, terms & fiscal year',80,['AD or BS academic years','Semester / trimester terms','Fiscal years for accounts, year rollover wizard'],'CTEVT semester calendar template'],
+['Academic setup','Courses, batches, classes & sections',72,['Course structure: year or semester levels, promotion cadence','Batches tied to courses, term placements','Class/section hierarchy'],'CTEVT program, trade and level catalogue; seat capacity; off by default'],
+['Academic setup','Subjects, syllabus & electives',74,['Subjects per class, bulk add','Syllabus topic tree','Student optional subjects'],'Credit hours; theory/practical full and pass marks in subject master'],
+['Academic setup','Class routine & duty schedule',76,['Period-based class routine','Teacher timetable with clash checks','Printable routine, 5 styles'],'Teacher workload report'],
+['People','Student records (MIS)',85,['Admission no., roll, photo, DOB, blood group','IEMIS caste/ethnicity, disability, scholarship type, mother tongue','Address to ward level, medical and emergency contacts','Documents, timeline, bulk CSV import'],'CTEVT registration no., previous qualification (SEE/SLC grade)'],
+['People','Admission & enrolment',62,['Pending-admission queue','Fee admission and bulk admission billing','Enrolment history: fresh, lateral, transfer, readmission'],'Applicants, entrance exam, merit list, seat fill'],
+['People','Promotion & graduation',72,['Promotion batches and class history','Graduated / transferred status','Year-end rollover'],'Graduation clearance, transfer and character certificates, alumni'],
+['People','Guardians & parent links',80,['Many guardians per student and many students per guardian','Primary guardian, parent login scoped to own children'],'Contact preferences (SMS)'],
+['People','Teacher & staff management',75,['Staff directory and bulk upload','Departments with heads','Duty schedule, logbook and homework oversight'],'Qualifications, service record, leave'],
+['Attendance','Student attendance',72,['Daily by class and section','Present / absent / late / leave','Calendar view, parent and student view'],'Period-wise attendance, 75% threshold alerts, analytics'],
+['Attendance','Staff attendance & biometric',84,['Manual and ZKTeco device attendance via on-site agent','Device-user linking with name matching','Every override logged (who, when, before → after)','Automated tests'],'Leave integration'],
+['Academics','Exams & results',80,['Terminal, final, pre-board, unit test','Draft → finalize → complete → marks entry → publish','Marks entry delegated to subject teachers','Theory and practical marks, editable grade scale','Symbol numbers, admit cards, exam routine','Version history and audit log','Re-exam with best result, re-check'],'CTEVT grading, divisions, grace marks, weightage, aggregate ledger, ECA, eligibility'],
+['Academics','Class tests',62,['Quick tests kept out of report cards'],'Feed into internal assessment weighting'],
+['Academics','Homework',70,['Teachers assign, students and parents view'],'Submissions and marking'],
+['Academics','Teacher logbook',76,['Daily teaching log, admin review'],'Syllabus coverage %'],
+['Finance','Fee & billing',86,['Fee rules and automatic monthly billing','Receipts, student ledger, payment allocation','Dharauti (deposits), refunds, write-offs'],'Due alerts to parents'],
+['Finance','Scholarships',72,['Discount schemes on chosen fee heads','Award and revoke with audit'],'Government scheme catalogue and recipient reports'],
+['Finance','Accounting (double entry)',86,['Chart of accounts, journals, voucher numbering','Trial balance, profit & loss, balance sheet','Vendors, purchase bills, expenses, supplier payments'],'Budget vs actual'],
+['Finance','Inventory & fixed assets',70,['Stock items, batches and movements','Assets with depreciation'],'Lab equipment register by department'],
+['Finance','Payroll',62,['Salary profiles and payroll periods','Accrual, payment, bonuses, advances, loans'],'Tax/SSF slips; off by default'],
+['Operations','Library',76,['Catalogue, categories, copies with barcode and ISBN','Issue, return, renew, fines, overdue','Student book view'],'SMS reminders (setting only)'],
+['Operations','Transport',76,['Locations, routes, stops and fares','Vehicles, drivers and helpers','Student subscriptions'],'Live tracking'],
+['Operations','Notices & push notifications',76,['Notices by audience','Web push to app users'],'SMS gateway'],
+['Operations','Anonymous message box',60,['Students send anonymous messages, staff reply'],'Category and escalation'],
+['Operations','Student, parent & teacher app',72,['Installable PWA with offline page','Attendance, results, fees, homework, routine, notices, salary'],'Native-app polish'],
+['Operations','Print engine',86,['School header, 5 design styles','Admit cards, routines, report cards, grade and marks sheets, fee bills'],'ID cards and certificates'],
+['Operations','Nepali calendar (BS)',82,['School chooses AD or BS','Dual date inputs, BS month billing'],'—'],
+['Insight & data','Dashboard',38,['5 counts, recent users and logbooks'],'CTEVT KPIs, trends, watchlists'],
+['Insight & data','Reports & analytics',18,['Accounting reports work'],'General Reports page is a placeholder'],
+['Insight & data','ID cards',5,['Menu entry only'],'Whole module'],
+['Insight & data','Government data exchange (IEMIS)',15,['IEMIS-coded fields stored on student'],'Export, sync, submission log'],
+['Insight & data','Dropout early warning',5,['Exit reason and status stored'],'Risk rules, register, alerts'],
+['Student life','Counselling, health, OJT, events, annual plan',0,['—'],'All five modules'],
+];
+
+/* ---------- 2. CTEVT requirements (TMIS catalogue) ---------- */
+const REQ=[
+['Overview','Dashboard','Enrolment, staff present today, fee collection %, dropout rate; enrolment trend by BS month; Diploma vs Pre-Diploma; active learners per program; low-attendance watchlist (<75%); upcoming calendar incl. CTEVT exam registration deadline.'],
+['People','Student register','Reg. no., name, program, level, batch/semester, section, status, attendance %, fee status; filter by program, batch, status; global search.'],
+['People','Admission & enrolment','Entrance funnel per program: seats, applied, appeared, passed, enrolled, fill rate.'],
+['People','Programs & batches','Program code, level, semesters, seats per intake; running batches with current semester and active count.'],
+['People','Faculty & staff','Staff ID, designation (Principal to Driver), department, qualification, phone, today\'s attendance.'],
+['People','ID card studio','Student ID card: photo, reg. no., program, batch/sem/section, blood group, validity, institute code.'],
+['Attendance','Class attendance','By program, semester and date; mark all present; per-student status.'],
+['Attendance','Staff e-attendance','Device in-time and status per staff member.'],
+['Attendance','Attendance analytics','Institute-wide monthly trend; average attendance by program.'],
+['Academics','Routine & workload','Weekly routine by program/semester/section with periods and teachers.'],
+['Academics','Examination hub','19 sub-modules (detailed below).'],
+['Academics','CTEVT exam link','Central exam registration per program and batch: eligible, registered, pending, sync status.'],
+['Academics','Library','Catalogue, copies, issued, available, overdue returns.'],
+['Academics','Annual planning','BS month-wise plan: activity, responsible person, status.'],
+['Academics','Events & activities','Event, category, BS date, coordinator, status.'],
+['Student life','Guidance & counselling','Sessions by category (academic, career, personal, financial) and counsellor.'],
+['Student life','Dropout early warning','Dropout register with reason (financial, migration, early marriage, low performance, health, relocation) and last attendance.'],
+['Student life','Scholarships','Schemes (PM Youth Skill, Dalit/Janajati Equity, Female in Engineering, Remote District) and recipients, incl. female count.'],
+['Student life','Internship & OJT','Final-semester students placed with host organisations, with status.'],
+['Student life','Health & wellbeing','Health camps, infirmary log (complaint, advice), blood donor register.'],
+['Operations','Fleet & transport','Vehicle no., route, driver, capacity, riders.'],
+['Operations','Communication','Post notices to all students, all staff or specific programs.'],
+['Operations','HR & payroll','Basic pay, allowance and net pay per staff member.'],
+['Finance','Finance','Income and expense year-to-date and month-wise; outstanding fee dues.'],
+['Finance','Fee alert centre','List of learners with dues.'],
+['System','IEMIS / Gov integration','Sync status, last sync, pending records, field mapping, submission log per dataset.'],
+['System','Reports & analytics','Program-wise registration (for CTEVT), attendance summary, exam result summary, fee collection summary, filtered by program and batch.'],
+['System','Settings','Institute profile: name, establishment code, district, province, type, academic year (BS).'],
+];
+const CORE=['Student profile','Attendance','Internal exam & marks','Dropout early warning','Teacher & staff','Financial accounts','Library','Data exchange'];
+const GRADES=[[90,'A+',4.0,'Outstanding'],[80,'A',3.6,'Excellent'],[70,'B+',3.2,'Very good'],[60,'B',2.8,'Good'],[50,'C+',2.4,'Satisfactory'],[40,'C',2.0,'Acceptable'],[35,'D',1.6,'Basic'],[0,'NG',0,'Not graded']];
+const EVAL=[['Final written paper','Theory',80],['Class tests & assignments','Theory',10],['Attendance','Theory',5],['Class participation','Theory',5],['Lab / workshop performance','Practical',50],['Practical records & viva','Practical',30],['Practical attendance','Practical',20]];
+const ABBR=[['AB','Absent','Fail, 0 marks'],['W','Withheld','Held for fee or inquiry'],['EX','Expelled','Fail, reported to CTEVT'],['INC','Incomplete practical','Fail'],['NQ','Not qualified','Excluded (attendance)'],['NG','Not graded','Fail'],['GR','Grace applied','Info'],['RT','Re-totalled','Info']];
+const PERMS=['Create exams','Subjects & electives','Routines & admit cards','Enter marks','Edit locked marks','Publish results','Ledgers & reports','Exam settings'];
+const PRIV=[['Principal',[1,1,1,1,1,1,1,1]],['Exam Coordinator',[1,1,1,1,1,0,1,1]],['HOD',[0,1,1,1,0,0,1,0]],['Instructor',[0,0,0,1,0,0,1,0]],['Accountant',[0,0,1,0,0,0,0,0]],['Office Assistant',[0,0,1,0,0,0,0,0]]];
+
+/* ---------- 3. Comparison: [requirement, expects, today, score, verdict] ---------- */
+const CMP=[
+['Student register / profile','Program-based register with status and fee flags','Richer profile than reference (IEMIS fields, medical, documents, timeline, guardians); lacks CTEVT reg. no. and program/level filters',85,'onpar'],
+['Staff e-attendance','Device in-time per staff','Real ZKTeco integration with audit of overrides',84,'ahead'],
+['Finance','Income vs expense summary','Full double-entry accounting, P&L, balance sheet, vendors, assets',86,'ahead'],
+['Fee management','Fee status per learner','Automatic billing, receipts, ledger, deposits, refunds, write-offs',86,'ahead'],
+['Communication','Notices by audience','Notices plus web push to the family and staff app',76,'ahead'],
+['Fleet & transport','Vehicle, route, driver, riders','Routes, stops, fares, staff, subscriptions billed with fees',76,'ahead'],
+['Library','Catalogue and overdue count','Barcode/ISBN copies, issue/renew/return, fines',76,'ahead'],
+['Exam marks entry & lock','Teacher entry, lock, audit','Delegated entry, finalize/publish chain, versions, audit, re-check, re-exam',82,'ahead'],
+['Printing (admit cards, routines, results)','Admit card and routine output','Print engine with 5 styles for 6 document types',86,'ahead'],
+['Multi-college hosting','Single institute','Many colleges on one platform with module toggles',82,'ahead'],
+['Family / student app','Not in reference','PWA for students, parents and teachers',72,'ahead'],
+['Class attendance','By program, semester, date','By class/section and date with 4 statuses',72,'onpar'],
+['Routine & workload','Weekly routine with teachers','Routine and teacher timetable; no workload summary',76,'onpar'],
+['Faculty & staff','Directory with qualification','Directory, departments, schedule; qualification not captured',75,'onpar'],
+['Scholarships','Named schemes and recipients','Fee-linked discount schemes; no scheme or recipient reports',72,'onpar'],
+['HR & payroll','Basic, allowance, net pay','Salary profiles, periods, advances, loans; off by default',62,'onpar'],
+['Exam setup & types','6 exam types incl. Mid-Term, Practical, Chance; term weightage','5 types; no Mid-Term/Practical types or weightage',72,'partial'],
+['Exam subjects','Credit, theory & practical full/pass per semester','Theory/practical marks; no credit or subject master marks',60,'partial'],
+['Admit card & eligibility','75% attendance + fee clearance check, rules on card','Admit cards and symbol numbers; no eligibility check or rules',62,'partial'],
+['Exam routine','Auto-schedule skipping Saturdays and holidays','Manual schedule builder with printing',62,'partial'],
+['Grading & settings','CTEVT scale, divisions, grace marks','Editable grade scale only',45,'partial'],
+['Result ledgers','General, GPA, subject, aggregate ledgers; top list','Grade sheet and marks sheet export, ranking',45,'partial'],
+['Programs & batches','Program code, level, semesters, seats','Course structure supports semesters; no CTEVT catalogue or seats',65,'partial'],
+['Admission & enrolment','Entrance funnel and seat fill','Pending admissions and enrolment history only',45,'partial'],
+['Settings / institute profile','CTEVT code, district, province, type, BS year','School settings and BS calendar; no CTEVT code or type',60,'partial'],
+['Exam privilege','Role × action matrix','Generic permissions; no exam-specific matrix or own-subject rule',62,'partial'],
+['Fee alert centre','Due learners list','Dues visible in ledgers; no alert view',50,'partial'],
+['Dashboard','CTEVT KPIs, trends, watchlist','5 counts and recent activity',38,'partial'],
+['Health & wellbeing','Infirmary log, camps, donors','Medical notes and allergies on profile only',10,'gap'],
+['Marks evaluation setting','Internal assessment components and weights','Not built',0,'gap'],
+['Exam abbreviations','AB, W, EX, INC, NQ, NG, GR, RT','Absent flag only',15,'gap'],
+['ECA marks','Graded extra-curricular areas','Not built',0,'gap'],
+['Exam rules','Code of conduct printed on admit cards','Not built',0,'gap'],
+['Attendance analytics','Monthly trend and program averages','Not built',20,'gap'],
+['Reports & analytics','4 CTEVT reports by program and batch','Placeholder page',18,'gap'],
+['IEMIS / Gov integration','Dataset sync and submission log','IEMIS fields stored, no export',15,'gap'],
+['CTEVT exam link','Central exam registration tracking','Not built',0,'gap'],
+['Dropout early warning','Dropout register with reasons and risk','Not built',5,'gap'],
+['ID card studio','Printable student ID cards','Placeholder',5,'gap'],
+['Internship & OJT','Host placement for final semester','Not built',0,'gap'],
+['Guidance & counselling','Sessions by category','Not built',0,'gap'],
+['Annual planning','BS month-wise activity plan','Not built',0,'gap'],
+['Events & activities','Events with coordinators','Not built',0,'gap'],
+];
+const AHEAD=['Double-entry accounting with trial balance, profit & loss, balance sheet, vendors and assets (the reference only charts income vs expense)','Automatic fee billing, receipts, dharauti deposits, refunds and write-offs','Real biometric device integration with an audit trail for every override','Exam workflow with delegated marks entry, version history, audit log, re-check and re-exam with best result','One platform for many colleges, with per-college module toggles and role permissions','Apps for students, parents and teachers with push notifications','Print engine: 5 styles for admit cards, routines, report cards, grade and marks sheets, fee bills','Library with barcodes, fines and renewals; transport with stops, fares and subscriptions','Homework, teacher logbook, syllabus and class tests','Promotion, rollover and enrolment history (fresh, lateral, transfer, readmission)','Inventory and fixed assets with depreciation'];
+const WORK=[
+['P1','CTEVT exam engine: grading scale and divisions, credit-weighted GPA, grace rule, internal assessment weights, term-weighted aggregate, abbreviations (AB/W/EX/INC/NQ), eligibility check, then general, GPA, subject and aggregate ledgers and the top list'],
+['P1','CTEVT academic catalogue: program code, trade, level (Diploma / Pre-Diploma), semesters, seats per intake, CTEVT registration no., institute code and type'],
+['P1','Dropout early warning: dropout register with CTEVT reasons, risk rules (attendance < 75%, failed subjects, fee dues), alerts to coordinator'],
+['P1','Data exchange: IEMIS dataset export with field mapping and submission log; CTEVT central exam registration tracker'],
+['P1','Reports & dashboard: program-wise registration, attendance summary, exam result summary, fee collection summary; CTEVT KPIs and watchlist'],
+['P2','Admission funnel: applicants, entrance exam, merit list, seat fill'],
+['P2','Graduation: clearance, transcript, character and transfer certificates, alumni'],
+['P2','ID card studio and attendance analytics with 75% threshold alerts'],
+['P2','Internship & OJT placement and supervision'],
+['P3','Guidance & counselling, health & wellbeing, events, annual plan, fee alert centre, ECA and exam rules'],
+['P3','Automated tests for grading, ledgers and fee calculations'],
+];
+
+/* ---------- 4. Target system: [group, name, tag, note] ---------- */
+const TARGET=[
+['Overview',[['Dashboard with CTEVT KPIs','extend'],['Reports & analytics (CTEVT reports + accounting)','build']]],
+['People',[['Student register & profile','have'],['Admission, entrance & enrolment','extend'],['Programs, trades & batches','extend'],['Faculty & staff','extend'],['Guardians & parent links','extra'],['ID card studio','build'],['Promotion, graduation & certificates','extend']]],
+['Attendance',[['Class attendance with 75% threshold','extend'],['Staff e-attendance with biometric','have'],['Attendance analytics','build']]],
+['Academics',[['Subjects, syllabus & electives','extend'],['Routine & workload','extend'],['Examination hub (19 sub-modules)','extend'],['CTEVT exam link','build'],['Annual planning','build'],['Events & activities','build'],['Homework, logbook & class tests','extra']]],
+['Student life',[['Dropout early warning','build'],['Scholarships (fee-linked + CTEVT schemes)','extend'],['Internship & OJT','build'],['Guidance & counselling','build'],['Health & wellbeing','build'],['Anonymous message box','extra']]],
+['Operations',[['Library','have'],['Fleet & transport','have'],['Communication & push','have'],['HR & payroll','extend'],['Inventory & fixed assets','extra'],['Print engine','extra']]],
+['Finance',[['Fee & billing','have'],['Fee alert centre','build'],['Double-entry accounting','extra']]],
+['System',[['IEMIS / Gov integration','build'],['Institute settings (CTEVT profile)','extend'],['Roles, permissions & exam privilege','extend'],['Multi-college platform','extra'],['Student, parent & teacher app','extra'],['Nepali BS calendar','have']]],
+];
+const LIFE=[
+['Admission','Admission & entrance, programs & batches, student register, scholarships, fee & billing','Applicants to merit list to enrolled student, with first bill and CTEVT reg. no. recorded once'],
+['Attendance','Class attendance, biometric e-attendance, analytics, dropout warning','Daily attendance feeding the 75% eligibility rule and dropout risk alerts'],
+['Assessment','Class tests, homework, marks evaluation setting, ECA','Internal assessment components roll up automatically into each subject\'s internal marks'],
+['Exam','Examination hub, admit cards, routine, ledgers, CTEVT exam link','Eligible students get admit cards; results publish to the family app and feed CTEVT registration'],
+['Graduation','Promotion & graduation, certificates, OJT, IEMIS exchange, reports','Clearance, transcript and certificates; graduate and dropout data submitted to IEMIS'],
+];
+const PHASES=[
+['Phase 1 · CTEVT core','var(--gap)',['CTEVT academic catalogue and institute profile','Exam engine: grading, weights, abbreviations, eligibility, ledgers','Dropout early warning','CTEVT reports and dashboard']],
+['Phase 2 · Data exchange & lifecycle','var(--part)',['IEMIS export and CTEVT exam link','Admission funnel with entrance','Graduation, certificates, ID cards','Internship & OJT, attendance analytics']],
+['Phase 3 · Student life & polish','var(--teal)',['Counselling, health, events, annual plan','Fee alert centre, ECA, exam rules','Automated tests on grading and ledgers','College pilot with one CTEVT institute']],
+];
+
+/* ---------- render ---------- */
+const V={ahead:'Ahead',onpar:'On par',partial:'Partial',gap:'Gap'};
+const avg=a=>Math.round(a.reduce((s,x)=>s+x,0)/a.length);
+const cnt=v=>CMP.filter(c=>c[4]===v).length;
+const avgOurs=avg(OURS.map(o=>o[2]));
+const avgCmp=avg(CMP.map(c=>c[3]));
+const mature=OURS.filter(o=>o[2]>80).length;
+$('lede').textContent=`Measured against ${CMP.length} CTEVT requirement areas, Sikshyastra is ahead on ${cnt('ahead')}, on par on ${cnt('onpar')}, partial on ${cnt('partial')} and missing ${cnt('gap')}. The missing ones are almost all CTEVT-specific: the exam rulebook, dropout tracking, IEMIS exchange, reports, and student-life modules. The plan in section 4 closes them in three phases without rebuilding what already works.`;
+$('figs').innerHTML=[[CMP.length,'CTEVT requirement areas checked'],[avgCmp,'average readiness score (of 100)'],[OURS.length,'Sikshyastra modules rated'],[avgOurs,'average Sikshyastra module score'],[mature,'modules rated mature (81+)']].map(([b,s])=>`<div><b>${b}</b><span>${s}</span></div>`).join('');
+$('tally').innerHTML=['ahead','onpar','partial','gap'].map(v=>`<div class="tcol"><h4 class="c-${v}"><span>${V[v]}</span><span>${cnt(v)}</span></h4><div class="blocks">${CMP.filter(c=>c[4]===v).map(c=>`<span class="blk v-${v}">${esc(c[0])}</span>`).join('')}</div></div>`).join('');
+
+const groups=[...new Set(OURS.map(o=>o[0]))];
+$('ourMods').innerHTML=groups.map(g=>`<div class="grp">${esc(g)}</div><div class="cards">${OURS.filter(o=>o[0]===g).map(([_,n,s,have,miss])=>`<div class="card"><div class="hd"><strong>${esc(n)}</strong><span class="score" style="color:${band(s)}">${s}</span></div><div class="bar"><i style="width:${s}%;background:${band(s)}"></i></div><ul>${have.map(h=>`<li>${esc(h)}</li>`).join('')}</ul><div class="miss"><b>Missing:</b> ${esc(miss)}</div></div>`).join('')}</div>`).join('');
+
+$('coreList').innerHTML=CORE.map((c,i)=>`<b>${i+1}.</b> ${esc(c)}`).join(' &nbsp; ');
+const rg=[...new Set(REQ.map(r=>r[0]))];
+$('reqMods').innerHTML=rg.map(g=>`<div class="grp">${esc(g)}</div><div class="cards">${REQ.filter(r=>r[0]===g).map(r=>`<div class="card"><strong>${esc(r[1])}</strong><p style="font-size:14.5px;margin:6px 0 0">${esc(r[2])}</p></div>`).join('')}</div>`).join('');
+$('gradeT').innerHTML=GRADES.map(g=>`<tr><td class="n" style="text-align:left">${g[0]}+</td><td><b>${g[1]}</b></td><td class="n">${g[2].toFixed(1)}</td><td>${g[3]}</td></tr>`).join('');
+$('evalT').innerHTML=EVAL.map(e=>`<tr><td>${esc(e[0])}</td><td>${e[1]}</td><td class="n">${e[2]}%</td></tr>`).join('');
+$('abbrT').innerHTML=ABBR.map(a=>`<tr><td data-l="Code"><b>${a[0]}</b></td><td data-l="Meaning">${esc(a[1])}</td><td data-l="Effect">${esc(a[2])}</td></tr>`).join('');
+$('privH').innerHTML=`<tr><th>Role</th>${PERMS.map(p=>`<th style="font-size:13px">${p}</th>`).join('')}</tr>`;
+$('privT').innerHTML=PRIV.map(([r,a])=>`<tr><td><b>${r}</b></td>${a.map(x=>`<td style="color:${x?'var(--teal)':'var(--none)'};font-weight:700">${x?'✓':'–'}</td>`).join('')}</tr>`).join('');
+
+$('cmpLede').textContent=`Each row is one area from the CTEVT reference, scored against today's code. Rows are ordered ahead, on par, partial, then gap. The average across all ${CMP.length} areas is ${avgCmp} of 100.`;
+$('cmpT').innerHTML=CMP.map(([r,e,t,s,v])=>`<tr><td data-l="Requirement"><b>${esc(r)}</b></td><td data-l="CTEVT expects">${esc(e)}</td><td data-l="Today">${esc(t)}</td><td data-l="Score" class="n" style="color:${band(s)};font-weight:700">${s}</td><td data-l="Verdict"><span class="pill v-${v}">${V[v]}</span></td></tr>`).join('');
+$('aheadL').innerHTML=AHEAD.map(a=>`<li>${esc(a)}</li>`).join('');
+$('workL').innerHTML=WORK.map(([p,w])=>`<li><span class="tag ${p==='P1'?'t-build':p==='P2'?'t-extend':'t-extra'}">${p}</span> ${esc(w)}</li>`).join('');
+
+const TN={have:'Have',extend:'Extend',build:'Build',extra:'Extra'};
+$('targetMods').innerHTML=TARGET.map(([g,ms])=>`<div class="card"><strong style="font-family:'Libre Caslon Text',Georgia,serif;font-size:18px">${esc(g)}</strong><div style="margin-top:6px">${ms.map(([n,t])=>`<div class="mod"><span>${esc(n)}</span><span class="tag t-${t}">${TN[t]}</span></div>`).join('')}</div></div>`).join('');
+$('lifeT').innerHTML=LIFE.map(l=>`<tr><td data-l="Stage"><b>${l[0]}</b></td><td data-l="Modules">${esc(l[1])}</td><td data-l="Outcome">${esc(l[2])}</td></tr>`).join('');
+$('phases').innerHTML=PHASES.map(([t,c,items])=>`<div class="phase" style="--c:${c}"><strong>${t}</strong><ol>${items.map(i=>`<li>${esc(i)}</li>`).join('')}</ol></div>`).join('');
+
+const links=[...document.querySelectorAll('nav.sec a')];
+const io=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting)links.forEach(a=>a.classList.toggle('on',a.getAttribute('href')==='#'+e.target.id))}),{rootMargin:'-40% 0px -55% 0px'});
+document.querySelectorAll('section.band').forEach(s=>io.observe(s));
+}
+</script>
