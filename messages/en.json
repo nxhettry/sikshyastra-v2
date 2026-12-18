@@ -1,0 +1,41 @@
+{
+  "app": {
+    "name": "Sikshyastra",
+    "tagline": "Management system for CTEVT technical schools",
+    "underConstruction": "Version 2 is under construction."
+  },
+  "common": {
+    "save": "Save",
+    "cancel": "Cancel",
+    "edit": "Edit",
+    "delete": "Delete",
+    "close": "Close",
+    "confirm": "Confirm",
+    "back": "Back",
+    "next": "Next",
+    "search": "Search",
+    "filter": "Filter",
+    "export": "Export",
+    "print": "Print",
+    "loading": "Loading…",
+    "noResults": "Nothing found",
+    "required": "Required",
+    "optional": "Optional",
+    "yes": "Yes",
+    "no": "No"
+  },
+  "language": {
+    "label": "Language",
+    "en": "English",
+    "ne": "नेपाली",
+    "digits": "Digits",
+    "digitsLatin": "0-9",
+    "digitsNepali": "०-९"
+  },
+  "errors": {
+    "generic": "Something went wrong. Please try again.",
+    "notFound": "This page does not exist.",
+    "forbidden": "You do not have access to this.",
+    "offline": "You are offline."
+  }
+}

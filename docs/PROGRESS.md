@@ -33,8 +33,8 @@ Definition of done for every section:
 |---|---|---|---|---|---|
 | 1.1 | Repo scaffold: remove v1 tree from `v2`, Next.js 16 app at root, npm workspaces (`packages/*`), TypeScript strict, ESLint, Vitest, folder layout from system design §3.1, `AGENTS.md` | | `[x]` | 2026-12-18 | `1c28b7b` |
 | 1.2 | UI kit: Mantine theme (navy `#02367b` scale, Geist, radii, status badge palette), Tabler icons, base layout components (page header, data table, filter bar, drawer, empty state, stat tile), print-safe CSS, BS date / range pickers on `@sikshyastra/bs-calendar` | S 00 | `[ ]` | | |
-| 1.3 | `@sikshyastra/bs-calendar` ported from restrofuel-audit (BS table identical, strict-index safe) + academic session labels + Nepali month/weekday names, Nepali digits, localized BS formatting | | `[x]` | 2026-12-18 | |
-| 1.4 | i18n: `en` / `ne` messages, locale cookie, user/school default, Nepali digits option, CI check for missing keys | | `[ ]` | | |
+| 1.3 | `@sikshyastra/bs-calendar` ported from restrofuel-audit (BS table identical, strict-index safe) + academic session labels + Nepali month/weekday names, Nepali digits, localized BS formatting | | `[x]` | 2026-12-18 | `828c858` |
+| 1.4 | i18n: `next-intl` (cookie locale, no URL prefix), `en` / `ne` catalogues with English fallback, locale + digit-style resolution (cookie → user → school), parity test in CI. Toggle UI and `<html lang>` come with the header in 1.2; user/school defaults join at 4.x | | `[x]` | 2026-12-18 | |
 | 1.5 | Local infra: Docker Compose (Postgres 17, MinIO as local R2), env validation (zod), pino logger, `/api/healthz` | | `[ ]` | | |
 | 1.6 | `lib/server/core` part 1: errors → JSON, route wrapper (parse → session → permission → module → service), zod request helpers, idempotency keys, optimistic `version` helper | | `[ ]` | | |
 | 1.7 | Database part 1: platform, core, identity tables (01–03) + raw-SQL migration (composite FKs, partial uniques, append-only triggers); tenant context + Prisma extension; two-school isolation test harness | | `[ ]` | | |

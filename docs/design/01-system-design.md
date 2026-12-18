@@ -374,6 +374,7 @@ An **outbox** table (`notifications`): recipient, channel (`sms` | `push` | `ema
 
 - UI strings in `messages/en.json` and `messages/ne.json`. Language is a user preference (toggle in the header), defaulting to the school's default. Locale is part of the cookie, not the URL. Missing keys fall back to English and fail CI.
 - Nepali digits are optional per user.
+- Implementation: `next-intl` without locale routing. Cookies `sk_locale` and `sk_digits`; resolution cookie → user → school → `en` (`lib/shared/i18n.ts`). Nepali catalogue is merged over English so a missing key shows English; the parity test (`test/i18n`) fails CI on missing or extra keys and mismatched ICU arguments. Locale-dependent rendering sits inside `<Suspense>` (Cache Components).
 - Bilingual **data** fields where documents need them: school name, student/staff names (`name_en`, `name_ne`), programme names, certificate templates.
 - Dates are BS first: every date picker is a BS picker with AD shown. Storage follows the audit: business day as `date` (AD date of the Nepal day) plus BS parts where we filter by BS month; instants as `timestamptz`. The school can still choose AD display (v1 supports both).
 
