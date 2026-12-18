@@ -35,6 +35,8 @@ jobs:
         with:
           node-version: 24
           cache: npm
+      - name: Start local S3 (SeaweedFS)
+        run: docker compose up -d --wait storage
       - run: npm ci
       - run: npm run typecheck
       - run: npm run lint

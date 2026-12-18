@@ -66,7 +66,7 @@ Table school_settings {
 Table files {
   id uuid [pk]
   school_id uuid [not null, ref: > schools.id]
-  object_key text [not null, unique, note: 'schools/{school_id}/{yyyy}/{sha256}.{ext}']
+  object_key text [not null, unique, note: 'schools/{school_id}/{yyyy}/{file_id}.{ext}']
   sha256 bytea [not null]
   mime text [not null]
   size_bytes int [not null, note: 'CHECK ≤ 10 MB']
@@ -82,7 +82,10 @@ Table files {
     (school_id, owner_entity, owner_id)
     (school_id, sha256)
   }
-  Note: 'Bytes live in R2 (D11). Download = permission check on owner entity → signed URL (5 min).'
+  Note: '''
+  Bytes live in R2 (D11). Download = permission check on owner entity → signed URL (5 min).
+  Dedupe: a byte-identical upload for the same owner + purpose reuses the live row and drops the new object.
+  '''
 }
 
 Table activity_log {
