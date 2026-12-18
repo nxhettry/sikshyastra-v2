@@ -1,0 +1,190 @@
+//////////////////////////////////////////////////////////////
+// 09 · Technical and vocational: practicals, competencies, OJT
+// Blueprint 12, 13 (R1 basic) · 14, 15 [R2]
+//////////////////////////////////////////////////////////////
+
+Enum practical_record_status {
+  SUBMITTED [note: 'by the student (portal) or entered by the instructor']
+  VERIFIED
+  RETURNED [note: 'instructor asked for correction / more evidence']
+  REJECTED
+}
+
+Enum competency_level {
+  NOT_YET_COMPETENT
+  COMPETENT
+  PROFICIENT
+}
+
+Enum ojt_status {
+  PLANNED
+  ACTIVE
+  COMPLETED
+  DISCONTINUED
+}
+
+Table practical_records {
+  id uuid [pk]
+  school_id uuid [not null, ref: > schools.id]
+  student_id uuid [not null, ref: > students.user_id]
+  batch_period_id uuid [not null, ref: > batch_periods.id]
+  curriculum_subject_id uuid [not null, ref: > curriculum_subjects.id]
+  competency_id uuid [ref: > competencies.id, note: 'null = general logbook activity']
+  attendance_session_id uuid [ref: > attendance_sessions.id, note: 'the lab / workshop class it happened in']
+  date date [not null]
+  title text [not null]
+  description text
+  hours numeric(5,2) [not null, default: 0]
+  file_ids uuid[] [not null, default: '{}', note: 'evidence photos / reports']
+  status practical_record_status [not null, default: 'SUBMITTED']
+  level competency_level [note: 'set on verification when against a competency']
+  marks numeric(6,2) [note: 'optional, when the activity is graded']
+  verified_by uuid [ref: > users.id]
+  verified_at timestamptz
+  verifier_note text
+  indexes {
+    (school_id, student_id, curriculum_subject_id)
+    (school_id, status, curriculum_subject_id)
+  }
+  Note: '''
+  The digital practical logbook. Progress per student/subject =
+  verified hours vs curriculum practical_hours, competencies COMPETENT vs required, activities verified.
+  Feeds the "unverified practical logbooks" dashboard tile and the practical portfolio PDF.
+  '''
+}
+
+Table competency_assessments {
+  id uuid [pk]
+  school_id uuid [not null, ref: > schools.id]
+  student_id uuid [not null, ref: > students.user_id]
+  competency_id uuid [not null, ref: > competencies.id]
+  attempt_no smallint [not null, default: 1]
+  assessed_on date [not null]
+  level competency_level [not null]
+  method text [note: 'OBSERVATION | DEMONSTRATION | VIVA | PRODUCT']
+  assessor_id uuid [not null, ref: > users.id]
+  remarks text
+  file_ids uuid[] [not null, default: '{}']
+  indexes {
+    (student_id, competency_id, attempt_no) [unique]
+  }
+  Note: 'Formal sign-off and reassessment of a competency, separate from day-to-day logbook entries.'
+}
+
+//////////////////////////////////////////////////////////////
+// OJT / internship (R1 basic: no industry login)
+//////////////////////////////////////////////////////////////
+
+Table industry_partners {
+  id uuid [pk]
+  school_id uuid [not null, ref: > schools.id]
+  name text [not null]
+  sector text
+  pan text
+  address text
+  district_id smallint [ref: > geo_districts.id]
+  contact_name text
+  contact_phone text
+  contact_email text
+  capacity_per_intake smallint
+  is_active boolean [not null, default: true]
+  notes text
+  indexes {
+    (school_id, name) [unique]
+  }
+  Note: 'Also the employer database for placement & tracer studies [R2].'
+}
+
+Table industry_agreements {
+  id uuid [pk]
+  school_id uuid [not null, ref: > schools.id]
+  partner_id uuid [not null, ref: > industry_partners.id]
+  kind text [not null, note: 'MOU | OJT_AGREEMENT | APPRENTICESHIP_TRIPARTITE [R2]']
+  signed_on date
+  valid_until date
+  file_id uuid [ref: > files.id]
+  notes text
+}
+
+Table industry_supervisors {
+  id uuid [pk]
+  school_id uuid [not null, ref: > schools.id]
+  partner_id uuid [not null, ref: > industry_partners.id]
+  name text [not null]
+  designation text
+  phone text
+  email text
+  user_id uuid [ref: > users.id, note: '[R2] login (kind EXTERNAL)']
+}
+
+Table ojt_placements {
+  id uuid [pk]
+  school_id uuid [not null, ref: > schools.id]
+  student_id uuid [not null, ref: > students.user_id]
+  batch_period_id uuid [not null, ref: > batch_periods.id]
+  curriculum_subject_id uuid [ref: > curriculum_subjects.id, note: 'the OJT subject in the curriculum, if any']
+  partner_id uuid [not null, ref: > industry_partners.id]
+  industry_supervisor_id uuid [ref: > industry_supervisors.id]
+  institution_supervisor_id uuid [not null, ref: > users.id]
+  department_at_site text
+  starts_on date [not null]
+  ends_on date [not null]
+  required_hours numeric(7,2)
+  status ojt_status [not null, default: 'PLANNED']
+  placement_letter_doc_id uuid [ref: > issued_documents.id]
+  completion_doc_id uuid [ref: > issued_documents.id]
+  discontinued_reason text
+  indexes {
+    (school_id, status)
+    (school_id, partner_id)
+  }
+  Note: 'Partial UNIQUE (student_id) WHERE status IN (PLANNED, ACTIVE).'
+}
+
+Table ojt_logs {
+  id uuid [pk]
+  school_id uuid [not null, ref: > schools.id]
+  placement_id uuid [not null, ref: > ojt_placements.id]
+  period_start date [not null, note: 'daily or weekly log']
+  period_end date [not null]
+  days_present smallint [not null]
+  hours numeric(6,2) [not null]
+  activities text [not null]
+  learnings text
+  file_ids uuid[] [not null, default: '{}']
+  status practical_record_status [not null, default: 'SUBMITTED']
+  verified_by uuid [ref: > users.id, note: 'institution supervisor (R1); industry supervisor (R2)']
+  verified_at timestamptz
+  verifier_note text
+  Note: 'Workplace attendance is recorded here as days/hours per log period.'
+}
+
+Table ojt_visits {
+  id uuid [pk]
+  school_id uuid [not null, ref: > schools.id]
+  placement_id uuid [not null, ref: > ojt_placements.id]
+  visited_on date [not null]
+  visited_by uuid [not null, ref: > users.id]
+  observations text [not null]
+  rating smallint [note: '1–5']
+  file_ids uuid[] [not null, default: '{}']
+}
+
+Table ojt_evaluations {
+  id uuid [pk]
+  school_id uuid [not null, ref: > schools.id]
+  placement_id uuid [not null, ref: > ojt_placements.id]
+  evaluator_kind component_kind [not null, note: 'OJT_INDUSTRY | OJT_INSTITUTION | OJT_EXTERNAL']
+  evaluator_name text [not null]
+  evaluator_user_id uuid [ref: > users.id]
+  marks numeric(6,2) [not null]
+  full_marks numeric(6,2) [not null]
+  criteria jsonb [note: '[{criterion, score, max}] from the curriculum OJT rubric']
+  feedback text
+  evaluated_on date [not null]
+  file_id uuid [ref: > files.id, note: 'signed evaluation form scan']
+  indexes {
+    (placement_id, evaluator_kind) [unique]
+  }
+  Note: 'Separate industry / institutional / external marks (blueprint 13). Feeds result_subjects for the OJT subject.'
+}

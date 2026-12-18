@@ -1,0 +1,330 @@
+//////////////////////////////////////////////////////////////
+// 04 · Institution and people
+// Blueprint 02, 07, 25 · 01-system-design §4.5, §6
+//////////////////////////////////////////////////////////////
+
+Enum room_kind {
+  CLASSROOM
+  LAB
+  WORKSHOP
+  FARM
+  CLINICAL [note: 'skills lab / demo room']
+  HALL
+  OTHER
+}
+
+Enum employment_type {
+  PERMANENT
+  CONTRACT
+  PART_TIME [note: 'paid per period']
+  VISITING
+}
+
+Enum student_status {
+  APPLICANT [note: 'only via admissions; becomes ACTIVE on conversion']
+  ACTIVE
+  DEFERRED
+  WITHDRAWN
+  TRANSFERRED_OUT
+  DROPPED
+  COMPLETED [note: 'all periods done, awaiting official results / clearance']
+  GRADUATED
+}
+
+Enum iemis_caste_ethnicity {
+  DALIT
+  JANAJATI
+  BRAHMIN_CHHETRI
+  MADHESI
+  MUSLIM
+  OTHER
+}
+
+Enum iemis_disability {
+  NONE
+  PHYSICAL
+  VISUAL
+  HEARING
+  INTELLECTUAL
+  MULTIPLE
+}
+
+Enum leave_status {
+  PENDING
+  APPROVED
+  REJECTED
+  CANCELLED
+}
+
+Table committee_members {
+  id uuid [pk]
+  school_id uuid [not null, ref: > schools.id]
+  name text [not null]
+  position text [not null, note: 'chair, member-secretary, …']
+  phone text
+  from_date date
+  to_date date
+}
+
+Table departments {
+  id uuid [pk]
+  school_id uuid [not null, ref: > schools.id]
+  code text
+  name_en text [not null]
+  name_ne text
+  head_user_id uuid [ref: > users.id]
+  is_active boolean [not null, default: true]
+  indexes {
+    (school_id, name_en) [unique]
+  }
+}
+
+Table rooms {
+  id uuid [pk]
+  school_id uuid [not null, ref: > schools.id]
+  code text [not null]
+  name text [not null]
+  kind room_kind [not null]
+  capacity smallint
+  department_id uuid [ref: > departments.id]
+  is_active boolean [not null, default: true]
+  indexes {
+    (school_id, code) [unique]
+  }
+  Note: 'Used by routine conflict checks, exam rooms and (R2) lab asset registers.'
+}
+
+//////////////////////////////////////////////////////////////
+// Staff
+//////////////////////////////////////////////////////////////
+
+Table staff_profiles {
+  user_id uuid [pk, ref: - users.id]
+  school_id uuid [not null, ref: > schools.id]
+  staff_code text [not null, note: 'UNIQUE (school_id, staff_code)']
+  designation text [not null]
+  is_teaching boolean [not null]
+  employment_type employment_type [not null]
+  joined_on date
+  left_on date
+  gender gender
+  dob date
+  citizenship_no_enc bytea
+  pan text
+  bank_name text
+  bank_account_enc bytea
+  address text
+  biometric_id text [note: 'UNIQUE (school_id, biometric_id) — shared namespace with students']
+  specialization text
+  professional_council_no text [note: 'e.g. Nepal Nursing Council, NEC']
+  notes text
+}
+
+Table staff_departments {
+  school_id uuid [not null, ref: > schools.id]
+  user_id uuid [not null, ref: > users.id]
+  department_id uuid [not null, ref: > departments.id]
+  is_primary boolean [not null, default: false]
+  indexes {
+    (user_id, department_id) [pk]
+  }
+  Note: 'Drives DEPARTMENT-scoped permissions.'
+}
+
+Table staff_qualifications {
+  id uuid [pk]
+  school_id uuid [not null, ref: > schools.id]
+  user_id uuid [not null, ref: > users.id]
+  kind text [not null, note: 'ACADEMIC | TRAINING | CERTIFICATION | EXPERIENCE']
+  title text [not null]
+  institution text
+  year_bs smallint
+  grade text
+  file_id uuid [ref: > files.id]
+}
+
+Table leave_types {
+  id uuid [pk]
+  school_id uuid [not null, ref: > schools.id]
+  name text [not null]
+  applies_to user_kind [not null, note: 'STAFF | STUDENT']
+  days_per_year numeric(5,1)
+  is_paid boolean [not null, default: true]
+  is_active boolean [not null, default: true]
+}
+
+Table leave_requests {
+  id uuid [pk]
+  school_id uuid [not null, ref: > schools.id]
+  user_id uuid [not null, ref: > users.id]
+  leave_type_id uuid [not null, ref: > leave_types.id]
+  from_date date [not null]
+  to_date date [not null]
+  half_day boolean [not null, default: false]
+  reason text [not null]
+  status leave_status [not null, default: 'PENDING']
+  decided_by uuid [ref: > users.id]
+  decided_at timestamptz
+  decision_note text
+  file_id uuid [ref: > files.id]
+  indexes {
+    (school_id, user_id, from_date)
+    (school_id, status)
+  }
+  Note: 'Staff AND students (student portal, blueprint 30). Approved leave → LEAVE marks on matching attendance (no absent).'
+}
+
+//////////////////////////////////////////////////////////////
+// Students
+//////////////////////////////////////////////////////////////
+
+Table students {
+  user_id uuid [pk, ref: - users.id]
+  school_id uuid [not null, ref: > schools.id]
+  admission_no text [not null, note: 'UNIQUE (school_id, admission_no)']
+  ctevt_registration_no text [note: 'UNIQUE (school_id, ctevt_registration_no) WHERE NOT NULL; history in ctevt_registrations']
+  status student_status [not null, default: 'ACTIVE']
+  status_changed_on date
+  // personal
+  name_en text [not null, note: 'copy of users.name_en kept in sync; printed documents read here']
+  name_ne text
+  gender gender [not null]
+  dob date [not null]
+  blood_group text
+  nationality text [not null, default: 'Nepali']
+  religion text
+  mother_tongue text
+  caste_ethnicity iemis_caste_ethnicity [not null, default: 'OTHER']
+  disability iemis_disability [not null, default: 'NONE']
+  citizenship_no_enc bytea
+  citizenship_district_id smallint [ref: > geo_districts.id]
+  national_id_enc bytea
+  // addresses
+  perm_province_id smallint [ref: > geo_provinces.id]
+  perm_district_id smallint [ref: > geo_districts.id]
+  perm_local_level_id int [ref: > geo_local_levels.id]
+  perm_ward smallint
+  perm_tole text
+  temp_same_as_perm boolean [not null, default: true]
+  temp_address text
+  // media
+  photo_file_id uuid [ref: > files.id]
+  signature_file_id uuid [ref: > files.id]
+  // care
+  medical_notes text
+  allergies text[]
+  emergency_name text
+  emergency_phone text
+  emergency_relation text
+  counselling_flag boolean [not null, default: false]
+  biometric_id text [note: 'UNIQUE (school_id, biometric_id) across staff and students']
+  // dates
+  admitted_on date [not null]
+  left_on date
+  left_reason text
+  version int [not null, default: 1]
+  indexes {
+    (school_id, status)
+    (school_id, name_en)
+  }
+  Note: 'Current batch/section/period are NOT stored here — read from enrollments (05). Sensitive *_enc fields need students.sensitive.view.'
+}
+
+Table student_prior_education {
+  id uuid [pk]
+  school_id uuid [not null, ref: > schools.id]
+  student_id uuid [not null, ref: > students.user_id]
+  level text [not null, note: 'SEE | SLC | +2 | TSLC | PRE_DIPLOMA | DIPLOMA | OTHER']
+  board text
+  institution text
+  passed_bs_year smallint
+  symbol_no text
+  gpa numeric(4,2)
+  percentage numeric(5,2)
+  grade text
+  verified_by uuid [ref: > users.id]
+  verified_at timestamptz
+  file_id uuid [ref: > files.id]
+  Note: 'Blueprint 06/07: SEE/SLC qualification and its verification.'
+}
+
+Table student_status_history {
+  id uuid [pk]
+  school_id uuid [not null, ref: > schools.id]
+  student_id uuid [not null, ref: > students.user_id]
+  from_status student_status
+  to_status student_status [not null]
+  effective_on date [not null]
+  reason_code text [note: 'dropouts: FINANCIAL | MIGRATION | MARRIAGE | LOW_PERFORMANCE | HEALTH | RELOCATION | EMPLOYMENT | OTHER']
+  reason text
+  changed_by uuid [not null, ref: > users.id]
+  created_at timestamptz [not null]
+  Note: 'Append-only. Feeds the dropout register and CTEVT enrolment reports.'
+}
+
+Table student_documents {
+  id uuid [pk]
+  school_id uuid [not null, ref: > schools.id]
+  student_id uuid [not null, ref: > students.user_id]
+  category text [not null, note: 'CITIZENSHIP | SEE_MARKSHEET | CHARACTER | MIGRATION | PHOTO | OTHER']
+  title text [not null]
+  file_id uuid [not null, ref: > files.id]
+  is_verified boolean [not null, default: false]
+  verified_by uuid [ref: > users.id]
+}
+
+Table student_timeline_entries {
+  id uuid [pk]
+  school_id uuid [not null, ref: > schools.id]
+  student_id uuid [not null, ref: > students.user_id]
+  occurred_at timestamptz [not null]
+  category text [not null, note: 'ACADEMIC | DISCIPLINE | HEALTH | COUNSELLING | ACHIEVEMENT | FEE | SYSTEM']
+  title text [not null]
+  body text
+  visible_to_guardian boolean [not null, default: false]
+  is_confidential boolean [not null, default: false, note: 'only students.confidential.view']
+  source_entity text
+  source_id uuid
+  created_by uuid [ref: > users.id]
+  indexes {
+    (school_id, student_id, occurred_at)
+  }
+}
+
+//////////////////////////////////////////////////////////////
+// Guardians
+//////////////////////////////////////////////////////////////
+
+Table guardians {
+  id uuid [pk]
+  school_id uuid [not null, ref: > schools.id]
+  user_id uuid [ref: > users.id, note: 'null until given a login; UNIQUE WHERE NOT NULL']
+  name_en text [not null]
+  name_ne text
+  phone text [not null]
+  email text
+  occupation text
+  address text
+  indexes {
+    (school_id, phone)
+  }
+}
+
+Table student_guardians {
+  school_id uuid [not null, ref: > schools.id]
+  student_id uuid [not null, ref: > students.user_id]
+  guardian_id uuid [not null, ref: > guardians.id]
+  relationship text [not null, note: 'FATHER | MOTHER | SPOUSE | SIBLING | LOCAL_GUARDIAN | SPONSOR | OTHER']
+  is_primary boolean [not null, default: false, note: 'partial UNIQUE (student_id) WHERE is_primary']
+  is_fee_payer boolean [not null, default: false]
+  is_emergency boolean [not null, default: false]
+  // adult-student consent (§4.5); ignored when school policy = FULL
+  can_view_attendance boolean [not null, default: true]
+  can_view_results boolean [not null, default: true]
+  can_view_fees boolean [not null, default: true, note: 'forced true for is_fee_payer']
+  consent_updated_by uuid [ref: > users.id]
+  consent_updated_at timestamptz
+  indexes {
+    (student_id, guardian_id) [pk]
+  }
+}

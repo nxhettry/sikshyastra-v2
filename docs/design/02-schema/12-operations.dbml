@@ -1,0 +1,325 @@
+//////////////////////////////////////////////////////////////
+// 12 · Operations: library, transport, notices, welfare
+// Blueprint 26, 28, 33, 38 · v1 parity (D8)
+//////////////////////////////////////////////////////////////
+
+Enum copy_status {
+  AVAILABLE
+  ISSUED
+  RESERVED
+  LOST
+  DAMAGED
+  MAINTENANCE
+  WITHDRAWN
+}
+
+Enum loan_status {
+  ISSUED
+  RETURNED
+  LOST
+}
+
+//////////////////////////////////////////////////////////////
+// Library (v1 port)
+//////////////////////////////////////////////////////////////
+
+Table library_settings {
+  school_id uuid [pk, ref: - schools.id]
+  loan_days_student smallint [not null, default: 14]
+  loan_days_staff smallint [not null, default: 30]
+  max_loans_student smallint [not null, default: 3]
+  max_loans_staff smallint [not null, default: 5]
+  max_renewals smallint [not null, default: 1]
+  fine_per_day numeric(14,2) [not null, default: 0]
+  max_fine numeric(14,2)
+  fine_fee_head_id uuid [ref: > fee_heads.id, note: 'fines posted to the student fee account']
+  overdue_reminders boolean [not null, default: true]
+  Note: 'Typed replacement for v1 LibrarySettings JSON blobs.'
+}
+
+Table library_categories {
+  id uuid [pk]
+  school_id uuid [not null, ref: > schools.id]
+  name text [not null]
+  programme_id uuid [ref: > programmes.id, note: 'programme-wise reading lists']
+  is_active boolean [not null, default: true]
+  indexes {
+    (school_id, name) [unique]
+  }
+}
+
+Table library_books {
+  id uuid [pk]
+  school_id uuid [not null, ref: > schools.id]
+  category_id uuid [not null, ref: > library_categories.id]
+  title text [not null]
+  authors text [not null]
+  isbn text [note: 'UNIQUE (school_id, isbn) WHERE NOT NULL']
+  publisher text
+  edition text
+  published_year smallint
+  language text
+  pages int
+  cover_file_id uuid [ref: > files.id]
+  digital_file_id uuid [ref: > files.id, note: '[R2] digital resources']
+  curriculum_subject_ids uuid[] [not null, default: '{}']
+  indexes {
+    (school_id, title)
+  }
+}
+
+Table library_copies {
+  id uuid [pk]
+  school_id uuid [not null, ref: > schools.id]
+  book_id uuid [not null, ref: > library_books.id]
+  barcode text [not null, note: 'UNIQUE (school_id, barcode)']
+  status copy_status [not null, default: 'AVAILABLE']
+  shelf text
+  condition text
+  acquired_on date
+  price numeric(14,2)
+}
+
+Table library_loans {
+  id uuid [pk]
+  school_id uuid [not null, ref: > schools.id]
+  copy_id uuid [not null, ref: > library_copies.id]
+  borrower_id uuid [not null, ref: > users.id]
+  issued_on date [not null]
+  due_on date [not null]
+  returned_on date
+  renewals smallint [not null, default: 0]
+  status loan_status [not null, default: 'ISSUED']
+  fine numeric(14,2) [not null, default: 0]
+  fine_ledger_entry_id uuid [ref: > fee_ledger_entries.id]
+  fine_waived_by uuid [ref: > users.id]
+  issued_by uuid [not null, ref: > users.id]
+  received_by uuid [ref: > users.id]
+  notes text
+  indexes {
+    (school_id, borrower_id, status)
+    (school_id, status, due_on)
+  }
+  Note: 'Partial UNIQUE (copy_id) WHERE status = ISSUED. Library clearance = no ISSUED loans and no unpaid fines.'
+}
+
+Table library_reservations {
+  id uuid [pk]
+  school_id uuid [not null, ref: > schools.id]
+  book_id uuid [not null, ref: > library_books.id]
+  user_id uuid [not null, ref: > users.id]
+  status text [not null, note: 'WAITING | READY | FULFILLED | CANCELLED | EXPIRED']
+  created_at timestamptz [not null]
+  Note: '[R2]'
+}
+
+//////////////////////////////////////////////////////////////
+// Transport (v1 port)
+//////////////////////////////////////////////////////////////
+
+Table transport_locations {
+  id uuid [pk]
+  school_id uuid [not null, ref: > schools.id]
+  name_en text [not null]
+  name_ne text
+  district_id smallint [ref: > geo_districts.id]
+  is_active boolean [not null, default: true]
+}
+
+Table transport_routes {
+  id uuid [pk]
+  school_id uuid [not null, ref: > schools.id]
+  code text
+  name text [not null]
+  distance_km numeric(6,1)
+  est_minutes smallint
+  is_active boolean [not null, default: true]
+}
+
+Table transport_route_stops {
+  id uuid [pk]
+  school_id uuid [not null, ref: > schools.id]
+  route_id uuid [not null, ref: > transport_routes.id]
+  location_id uuid [not null, ref: > transport_locations.id]
+  sequence smallint [not null]
+  pickup_time time
+  drop_time time
+  indexes {
+    (route_id, sequence) [unique]
+    (route_id, location_id) [unique]
+  }
+}
+
+Table transport_fares {
+  id uuid [pk]
+  school_id uuid [not null, ref: > schools.id]
+  route_id uuid [not null, ref: > transport_routes.id]
+  from_stop_id uuid [not null, ref: > transport_route_stops.id]
+  to_stop_id uuid [not null, ref: > transport_route_stops.id]
+  amount numeric(14,2) [not null]
+  frequency fee_frequency [not null, note: 'MONTHLY | YEARLY (v1 period)']
+  indexes {
+    (route_id, from_stop_id, to_stop_id) [unique]
+  }
+}
+
+Table transport_vehicles {
+  id uuid [pk]
+  school_id uuid [not null, ref: > schools.id]
+  registration_no text [not null, note: 'UNIQUE (school_id, registration_no)']
+  nickname text
+  kind text [not null]
+  seats smallint [not null]
+  route_id uuid [ref: > transport_routes.id]
+  make text
+  model text
+  model_year smallint
+  bluebook_no text
+  insurance_provider text
+  insurance_expires_on date
+  permit_expires_on date
+  pollution_expires_on date
+  is_active boolean [not null, default: true]
+  Note: 'Expiry dates feed REMINDERS.'
+}
+
+Table transport_crew {
+  id uuid [pk]
+  school_id uuid [not null, ref: > schools.id]
+  user_id uuid [ref: > users.id]
+  name text [not null]
+  phone text [not null]
+  role text [not null, note: 'DRIVER | HELPER | CONDUCTOR']
+  license_no text
+  license_expires_on date
+  is_active boolean [not null, default: true]
+}
+
+Table transport_crew_assignments {
+  id uuid [pk]
+  school_id uuid [not null, ref: > schools.id]
+  crew_id uuid [not null, ref: > transport_crew.id]
+  vehicle_id uuid [not null, ref: > transport_vehicles.id]
+  from_date date [not null]
+  to_date date
+}
+
+Table transport_subscriptions {
+  id uuid [pk]
+  school_id uuid [not null, ref: > schools.id]
+  student_id uuid [not null, ref: > students.user_id]
+  route_id uuid [not null, ref: > transport_routes.id]
+  pickup_stop_id uuid [not null, ref: > transport_route_stops.id]
+  drop_stop_id uuid [not null, ref: > transport_route_stops.id]
+  amount numeric(14,2) [not null, note: 'fare snapshot']
+  frequency fee_frequency [not null]
+  starts_on date [not null]
+  ends_on date
+  status text [not null, default: 'ACTIVE', note: 'ACTIVE | ENDED']
+  Note: 'Billing adds a TRANSPORT fee head line to the student\'s installments for the covered dates.'
+}
+
+//////////////////////////////////////////////////////////////
+// Notices
+//////////////////////////////////////////////////////////////
+
+Table notices {
+  id uuid [pk]
+  school_id uuid [not null, ref: > schools.id]
+  title_en text [not null]
+  title_ne text
+  body_en text
+  body_ne text
+  category text [not null, note: 'GENERAL | ACADEMIC | EXAM | FEE | HOLIDAY | EVENT | URGENT']
+  is_pinned boolean [not null, default: false]
+  publish_at timestamptz [not null, note: 'scheduled notices']
+  expires_at timestamptz
+  file_ids uuid[] [not null, default: '{}']
+  links jsonb
+  send_push boolean [not null, default: true]
+  send_sms boolean [not null, default: false]
+  status text [not null, default: 'DRAFT', note: 'DRAFT | SCHEDULED | PUBLISHED | WITHDRAWN']
+  created_by uuid [not null, ref: > users.id]
+  indexes {
+    (school_id, status, publish_at)
+  }
+}
+
+Table notice_audiences {
+  school_id uuid [not null, ref: > schools.id]
+  notice_id uuid [not null, ref: > notices.id]
+  kind text [not null, note: 'ALL | ROLE | PROGRAMME | BATCH | SECTION | USER']
+  ref_id uuid [note: 'role / programme / batch / section / user id; null for ALL']
+  indexes {
+    (notice_id, kind, ref_id) [unique]
+  }
+  Note: 'Guardians receive notices for audiences their linked students belong to.'
+}
+
+Table notice_reads {
+  notice_id uuid [not null, ref: > notices.id]
+  user_id uuid [not null, ref: > users.id]
+  read_at timestamptz [not null]
+  indexes {
+    (notice_id, user_id) [pk]
+  }
+}
+
+//////////////////////////////////////////////////////////////
+// Welfare
+//////////////////////////////////////////////////////////////
+
+Table anonymous_messages {
+  id uuid [pk]
+  school_id uuid [not null, ref: > schools.id]
+  sender_id uuid [not null, ref: > users.id, note: 'never exposed to staff; safeguarding trace only (v1 rule)']
+  category text [note: 'ACADEMIC | HARASSMENT | FACILITIES | FEES | OTHER']
+  body text [not null]
+  status text [not null, default: 'NEW', note: 'NEW | READ | ESCALATED | CLOSED']
+  created_at timestamptz [not null]
+}
+
+Table anonymous_message_replies {
+  id uuid [pk]
+  school_id uuid [not null, ref: > schools.id]
+  message_id uuid [not null, ref: > anonymous_messages.id]
+  from_staff boolean [not null]
+  author_id uuid [not null, ref: > users.id, note: 'hidden across sides']
+  body text [not null]
+  created_at timestamptz [not null]
+}
+
+Table dropout_risk_flags {
+  id uuid [pk]
+  school_id uuid [not null, ref: > schools.id]
+  student_id uuid [not null, ref: > students.user_id]
+  batch_period_id uuid [not null, ref: > batch_periods.id]
+  rule text [not null, note: 'LOW_ATTENDANCE | CONSECUTIVE_ABSENCE | FEE_OVERDUE | FAILED_SUBJECTS | MANUAL']
+  severity text [not null, note: 'WATCH | AT_RISK | CRITICAL']
+  details jsonb [not null, note: 'values that triggered it']
+  status text [not null, default: 'OPEN', note: 'OPEN | IN_FOLLOW_UP | RESOLVED | DROPPED_OUT']
+  assigned_to uuid [ref: > users.id]
+  resolution_note text
+  raised_at timestamptz [not null]
+  resolved_at timestamptz
+  indexes {
+    (school_id, status, severity)
+  }
+  Note: '''
+  Dropout early warning (R1). Raised by the daily REMINDERS job from attendance_summaries, fee_installments and
+  result_subjects; partial UNIQUE (student_id, rule) WHERE status IN (OPEN, IN_FOLLOW_UP).
+  '''
+}
+
+Table counselling_sessions {
+  id uuid [pk]
+  school_id uuid [not null, ref: > schools.id]
+  student_id uuid [not null, ref: > students.user_id]
+  counsellor_id uuid [not null, ref: > users.id]
+  category text [not null, note: 'ACADEMIC | CAREER | PERSONAL | FINANCIAL']
+  held_on date [not null]
+  notes_enc bytea [note: 'confidential']
+  follow_up_on date
+  dropout_flag_id uuid [ref: > dropout_risk_flags.id]
+  Note: '[R2] (counselling); R1 uses it only to record dropout follow-ups.'
+}

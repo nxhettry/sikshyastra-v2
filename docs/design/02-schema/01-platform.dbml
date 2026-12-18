@@ -1,0 +1,280 @@
+//////////////////////////////////////////////////////////////
+// 01 · Platform (global — no school_id except where noted)
+// 01-system-design §2.1, §4.4, §9
+//////////////////////////////////////////////////////////////
+
+Enum platform_role {
+  OWNER
+  STAFF
+}
+
+Enum school_status {
+  ONBOARDING
+  ACTIVE
+  GRACE
+  READ_ONLY
+  SUSPENDED
+  ARCHIVED
+}
+
+Enum institution_type {
+  CONSTITUENT
+  PARTNERSHIP
+  TECS [note: 'Technical Education in Community Schools']
+  PRIVATE_AFFILIATED
+}
+
+Enum invoice_status {
+  DRAFT
+  ISSUED
+  PAID
+  VOID
+}
+
+Enum support_session_status {
+  REQUESTED
+  APPROVED
+  ACTIVE
+  ENDED
+  DENIED
+  EXPIRED
+}
+
+Table platform_users {
+  id uuid [pk]
+  email text [not null, unique]
+  name text [not null]
+  role platform_role [not null]
+  password_hash text [not null, note: 'argon2id']
+  totp_secret_enc bytea [not null, note: 'AES-256-GCM; TOTP is mandatory for platform users']
+  is_active boolean [not null, default: true]
+  last_login_at timestamptz
+  created_at timestamptz [not null]
+  Note: 'Separate identity from school users. Login only on console.sikshyastra.com. CHECK: at least one active OWNER (trigger).'
+}
+
+Table platform_sessions {
+  id uuid [pk]
+  platform_user_id uuid [not null, ref: > platform_users.id]
+  token_hash bytea [not null, unique, note: 'sha256 of the cookie token']
+  expires_at timestamptz [not null, note: '8 h absolute']
+  last_seen_at timestamptz [not null, note: '1 h idle']
+  ip inet
+  user_agent text
+  created_at timestamptz [not null]
+}
+
+Table plans {
+  id uuid [pk]
+  code text [not null, unique]
+  name text [not null]
+  modules text[] [not null, note: 'module keys included (see lib/shared/modules.ts)']
+  student_cap int [note: 'null = unlimited']
+  storage_cap_mb int
+  sms_per_month int [not null, default: 0]
+  price_per_year numeric(14,2) [not null, note: 'list price; invoices may differ']
+  is_active boolean [not null, default: true]
+}
+
+Table schools {
+  id uuid [pk]
+  slug text [not null, unique, note: 'subdomain: <slug>.sikshyastra.com; lowercase a-z0-9-, 3–30 chars, reserved words blocked']
+  status school_status [not null, default: 'ONBOARDING']
+  plan_id uuid [not null, ref: > plans.id]
+  renewal_on date [note: 'next renewal; GRACE starts the day after']
+  grace_days int [not null, default: 15]
+  extra_modules text[] [not null, default: '{}', note: 'granted on top of the plan']
+  student_cap_override int
+  // identity
+  name_en text [not null]
+  name_ne text
+  short_name text
+  ctevt_code text [note: 'e.g. CTEVT/INST/0142']
+  institution_type institution_type
+  established_bs_year smallint
+  pan text
+  registration_no text
+  motto text
+  // address
+  province_id smallint [ref: > geo_provinces.id]
+  district_id smallint [ref: > geo_districts.id]
+  local_level_id int [ref: > geo_local_levels.id]
+  ward smallint
+  address_line text
+  // contact
+  phone text
+  email text
+  website text
+  logo_file_id uuid [note: 'files.id (school-owned file)']
+  // preferences
+  default_language language [not null, default: 'en']
+  calendar_display calendar_display [not null, default: 'BS']
+  is_demo boolean [not null, default: false]
+  suspended_reason text
+  archived_at timestamptz
+  created_at timestamptz [not null]
+  updated_at timestamptz [not null]
+  Note: '''
+  Tenant root. Also has UNIQUE (id) as target of every school_id FK.
+  Identity fields name_en, pan, registration_no lock after first save (v1 behaviour); changing them needs platform staff.
+  '''
+}
+
+Table school_domains {
+  id uuid [pk]
+  school_id uuid [not null, ref: > schools.id]
+  host text [not null, unique]
+  verified_at timestamptz
+  Note: '[R2] custom domains (on-demand TLS allow-list).'
+}
+
+Table school_modules {
+  school_id uuid [not null, ref: > schools.id]
+  module_key text [not null]
+  enabled boolean [not null]
+  enabled_at timestamptz
+  setup_completed_at timestamptz [note: 'module setup checklist done']
+  updated_by_platform uuid [ref: > platform_users.id]
+  updated_by_user uuid [note: 'school admin toggling an optional module']
+  indexes {
+    (school_id, module_key) [pk]
+  }
+  Note: 'Effective module = in (plan.modules ∪ extra_modules) AND enabled. Missing row = catalogue default for the school type.'
+}
+
+Table platform_invoices {
+  id uuid [pk]
+  invoice_no text [not null, unique, note: 'SKS-<BS FY>-<seq>']
+  school_id uuid [not null, ref: > schools.id]
+  status invoice_status [not null, default: 'DRAFT']
+  period_from date [not null]
+  period_to date [not null]
+  lines jsonb [not null, note: '[{description, qty, rate, amount}]']
+  subtotal numeric(14,2) [not null]
+  discount numeric(14,2) [not null, default: 0]
+  vat numeric(14,2) [not null, default: 0]
+  total numeric(14,2) [not null]
+  issued_on date
+  due_on date
+  file_id uuid [note: 'generated PDF']
+  notes text
+  created_by uuid [not null, ref: > platform_users.id]
+  created_at timestamptz [not null]
+  Note: 'Manual invoicing only (D5). Marking PAID extends schools.renewal_on to period_to and restores ACTIVE.'
+}
+
+Table platform_invoice_payments {
+  id uuid [pk]
+  invoice_id uuid [not null, ref: > platform_invoices.id]
+  amount numeric(14,2) [not null]
+  paid_on date [not null]
+  method text [not null, note: 'bank | cash | cheque | other']
+  reference text
+  recorded_by uuid [not null, ref: > platform_users.id]
+  created_at timestamptz [not null]
+}
+
+Table support_sessions {
+  id uuid [pk]
+  school_id uuid [not null, ref: > schools.id]
+  platform_user_id uuid [not null, ref: > platform_users.id]
+  status support_session_status [not null]
+  reason text [not null]
+  can_write boolean [not null, default: false]
+  requested_minutes int [not null, note: 'max 240']
+  approved_by_user uuid [note: 'school administrator (users.id)']
+  emergency_approved_by uuid [ref: > platform_users.id, note: 'OWNER override; flagged to the school']
+  starts_at timestamptz
+  ends_at timestamptz
+  created_at timestamptz [not null]
+  Note: 'Every request made in a support session is written to the school activity_log with actor_platform_user_id.'
+}
+
+Table platform_changelog {
+  id uuid [pk]
+  published_on date [not null]
+  module_key text
+  title_en text [not null]
+  title_ne text
+  body_en text [not null]
+  body_ne text
+  audience text[] [not null, note: 'role preset keys, empty = everyone']
+  Note: '"What\'s new" panel. Read state per user in user_changelog_reads.'
+}
+
+Table platform_activity_log {
+  id bigint [pk, increment]
+  platform_user_id uuid [ref: > platform_users.id]
+  action text [not null]
+  school_id uuid [ref: > schools.id]
+  entity text
+  entity_id text
+  data jsonb
+  ip inet
+  created_at timestamptz [not null]
+  Note: 'Append-only (trigger rejects UPDATE/DELETE).'
+}
+
+//////////////////////////////////////////////////////////////
+// Geography (seeded, read-only)
+//////////////////////////////////////////////////////////////
+
+Table geo_provinces {
+  id smallint [pk]
+  name_en text [not null]
+  name_ne text [not null]
+}
+
+Table geo_districts {
+  id smallint [pk]
+  province_id smallint [not null, ref: > geo_provinces.id]
+  name_en text [not null]
+  name_ne text [not null]
+}
+
+Table geo_local_levels {
+  id int [pk]
+  district_id smallint [not null, ref: > geo_districts.id]
+  name_en text [not null]
+  name_ne text [not null]
+  kind text [not null, note: 'metropolitan | sub-metropolitan | municipality | rural municipality']
+  wards smallint [not null]
+}
+
+//////////////////////////////////////////////////////////////
+// CTEVT catalogue (platform-maintained templates)
+// 01-system-design §5.1 — a school ADOPTS a template into its own
+// programmes / curriculum tables (05-academic.dbml) and may adjust it.
+//////////////////////////////////////////////////////////////
+
+Table catalog_programmes {
+  id uuid [pk]
+  code text [not null, unique, note: 'e.g. DCE, DEE, PDEL']
+  name_en text [not null]
+  name_ne text
+  level text [not null, note: 'DIPLOMA | PRE_DIPLOMA | TSLC | SHORT_TERM | APPRENTICESHIP']
+  trade text [not null, note: 'Engineering, Health, Agriculture, Hospitality, …']
+  is_active boolean [not null, default: true]
+}
+
+Table catalog_curricula {
+  id uuid [pk]
+  programme_id uuid [not null, ref: > catalog_programmes.id]
+  revision_label text [not null, note: 'e.g. "2079 revision"']
+  effective_from_bs_year smallint
+  payload jsonb [not null, note: 'full curriculum: periods, subjects, hours, components, competencies, rules — validated by the zod CurriculumTemplate schema']
+  source_file_id uuid [note: 'curriculum PDF (platform storage)']
+  published_at timestamptz
+  superseded_by uuid [ref: > catalog_curricula.id]
+  indexes {
+    (programme_id, revision_label) [unique]
+  }
+  Note: 'Stored as one validated JSON document: templates are only read during adoption, never joined.'
+}
+
+Table catalog_grading_schemes {
+  id uuid [pk]
+  code text [not null, unique, note: 'e.g. CTEVT_DIPLOMA_2079']
+  name text [not null]
+  payload jsonb [not null, note: 'bands, divisions, GPA rules, grace rules — same shape as grading_schemes']
+}

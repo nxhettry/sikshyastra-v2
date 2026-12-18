@@ -1,0 +1,733 @@
+//////////////////////////////////////////////////////////////
+// 11 · Finance: fees, scholarships, accounting, inventory, assets, payroll
+// Blueprint 08, 21, 22, 23, 24, 25 · 01-system-design §8
+//
+// Ported from v1 (its strongest area). Same rules; changes:
+//   - money is numeric(14,2), never float
+//   - fee "bucket" = an installment row, not a "YYYY-MM" string
+//   - one fee account per ENROLLMENT (whole programme), entries stamped with fiscal year
+//   - every money document is numbered by number_sequences and posts a journal entry in the same transaction
+//////////////////////////////////////////////////////////////
+
+Enum fiscal_year_status {
+  UPCOMING
+  ACTIVE
+  CLOSED
+}
+
+Enum fee_frequency {
+  ONE_TIME [note: 'admission, registration']
+  PER_PERIOD [note: 'once per semester / year of the curriculum']
+  MONTHLY
+  QUARTERLY
+  HALF_YEARLY
+  YEARLY
+}
+
+Enum mid_year_policy {
+  REMAINING_PERIODIC_FULL
+  REMAINING_PRORATED
+  FULL_SESSION
+}
+
+Enum ledger_entry_type {
+  OPENING_BALANCE
+  CHARGE
+  DISCOUNT [note: 'scholarship / concession on a charge']
+  PAYMENT
+  CREDIT_NOTE
+  REFUND
+  WRITE_OFF
+  REVERSAL [note: 'voided receipt / charge']
+}
+
+Enum payment_method {
+  CASH
+  BANK_TRANSFER
+  BANK_DEPOSIT [note: 'student deposits at the bank, brings voucher']
+  CHEQUE
+  WALLET [note: 'eSewa / Khalti / Fonepay manual entry; gateway integration R2']
+  ADJUSTMENT
+}
+
+Enum verification_status {
+  NOT_REQUIRED
+  PENDING
+  VERIFIED
+  REJECTED
+}
+
+Enum scholarship_category {
+  CTEVT_CLASSIFIED
+  CTEVT_MERIT
+  CTEVT_SPECIAL_PROGRAMME
+  GOVERNMENT
+  INSTITUTIONAL
+  SPONSORED
+  STAFF_CHILD
+  OTHER
+}
+
+Enum discount_type {
+  PERCENTAGE
+  FLAT_AMOUNT
+}
+
+Enum scholarship_duration {
+  FULL_PROGRAMME
+  PERIODS [note: 'n curriculum periods']
+  ACADEMIC_SESSION
+  ONE_TIME
+  CUSTOM
+}
+
+Enum award_status {
+  ACTIVE
+  REVOKED
+  EXPIRED
+  CONSUMED
+}
+
+Enum apply_from {
+  RETROACTIVE
+  NEXT_BILL
+  UNPAID_ONLY
+}
+
+Enum account_type {
+  ASSET
+  LIABILITY
+  EQUITY
+  INCOME
+  EXPENSE
+}
+
+Enum party_type {
+  STUDENT
+  VENDOR
+  STAFF
+  SPONSOR
+  OTHER
+}
+
+//////////////////////////////////////////////////////////////
+// Periods and fee setup
+//////////////////////////////////////////////////////////////
+
+Table fiscal_years {
+  id uuid [pk]
+  school_id uuid [not null, ref: > schools.id]
+  label text [not null, note: '"2083/84"; UNIQUE (school_id, label)']
+  start_date date [not null, note: '1 Shrawan']
+  end_date date [not null, note: 'end of Ashadh']
+  status fiscal_year_status [not null, default: 'UPCOMING']
+  is_current boolean [not null, default: false, note: 'partial UNIQUE (school_id) WHERE is_current']
+  closed_at timestamptz
+  closed_by uuid [ref: > users.id]
+  balances_carried_at timestamptz
+  Note: 'Closing locks journal entries dated inside it (trigger).'
+}
+
+Table fee_heads {
+  id uuid [pk]
+  school_id uuid [not null, ref: > schools.id]
+  key text [not null, note: 'immutable; UNIQUE (school_id, key)']
+  name_en text [not null]
+  name_ne text
+  category text [not null, note: 'ADMISSION | TUITION | CTEVT_REGISTRATION | CTEVT_EXAM | INTERNAL_EXAM | PRACTICAL | TRANSPORT | LIBRARY | HOSTEL | FINE | OTHER']
+  income_account_id uuid [not null, ref: > accounts.id]
+  is_system boolean [not null, default: false]
+  is_active boolean [not null, default: true]
+  sort_order smallint [not null, default: 0]
+}
+
+Table fee_structures {
+  id uuid [pk]
+  school_id uuid [not null, ref: > schools.id]
+  intake_id uuid [not null, ref: > intakes.id]
+  name text [not null, note: 'e.g. "Full-fee", "Scholarship quota"']
+  admission_round_id uuid [ref: > admission_rounds.id, note: 'structure applied to students admitted via that round']
+  mid_year_policy mid_year_policy [not null, default: 'REMAINING_PERIODIC_FULL']
+  notice_ref text [note: 'CTEVT fee notice it follows (blueprint 21)']
+  max_installments smallint [note: 'notice-specific restriction']
+  status text [not null, default: 'DRAFT', note: 'DRAFT | ACTIVE | RETIRED; ACTIVE is immutable — changes = new structure']
+  version int [not null, default: 1]
+}
+
+Table fee_structure_lines {
+  id uuid [pk]
+  school_id uuid [not null, ref: > schools.id]
+  fee_structure_id uuid [not null, ref: > fee_structures.id]
+  fee_head_id uuid [not null, ref: > fee_heads.id]
+  frequency fee_frequency [not null]
+  curriculum_period_seq smallint [note: 'PER_PERIOD: only this period; null = every period']
+  amount numeric(14,2) [not null]
+  due_offset_days smallint [not null, default: 0, note: 'from the installment start']
+  is_refundable boolean [not null, default: false]
+}
+
+Table fee_accounts {
+  id uuid [pk]
+  school_id uuid [not null, ref: > schools.id]
+  enrollment_id uuid [not null, unique, ref: > enrollments.id]
+  student_id uuid [not null, ref: > students.user_id]
+  fee_structure_id uuid [not null, ref: > fee_structures.id]
+  account_no text [not null, note: 'v1 admissionNo carried over on migration']
+  balance numeric(14,2) [not null, default: 0, note: 'cache: SUM(ledger amounts); verified nightly']
+  advance numeric(14,2) [not null, default: 0, note: 'cache: unallocated payments']
+  status text [not null, default: 'ACTIVE', note: 'ACTIVE | CLOSED']
+  version int [not null, default: 1]
+  Note: 'v1 AccountingAdmission. A student moving to another batch (repeat) keeps one account per enrollment; balances transfer by a pair of entries.'
+}
+
+Table fee_installments {
+  id uuid [pk]
+  school_id uuid [not null, ref: > schools.id]
+  fee_account_id uuid [not null, ref: > fee_accounts.id]
+  sequence smallint [not null]
+  label text [not null, note: 'e.g. "Semester 3 — 1st installment", "Shrawan 2083"']
+  covers_from date [not null]
+  covers_to date [not null]
+  due_on date [not null]
+  gross numeric(14,2) [not null]
+  discount numeric(14,2) [not null, default: 0]
+  net numeric(14,2) [not null]
+  paid numeric(14,2) [not null, default: 0, note: 'cache of allocations']
+  status text [not null, default: 'PENDING', note: 'PENDING (projection) | BILLED | PAID | PARTIAL | WAIVED']
+  billed_at timestamptz
+  lines jsonb [not null, note: 'projection only: [{fee_head_id, amount, discount}]; billed amounts live in ledger entries']
+  indexes {
+    (fee_account_id, sequence) [unique]
+    (school_id, status, due_on)
+  }
+  Note: 'PENDING rows are rebuilt when inputs change; BILLED rows are frozen.'
+}
+
+Table fee_ledger_entries {
+  id uuid [pk]
+  school_id uuid [not null, ref: > schools.id]
+  fee_account_id uuid [not null, ref: > fee_accounts.id]
+  installment_id uuid [ref: > fee_installments.id, note: 'charges and discounts; null for payments (see allocations)']
+  fiscal_year_id uuid [not null, ref: > fiscal_years.id]
+  type ledger_entry_type [not null]
+  fee_head_id uuid [ref: > fee_heads.id]
+  description text [not null]
+  amount numeric(14,2) [not null, note: 'signed: + increases what the student owes']
+  entry_date date [not null]
+  receipt_id uuid [ref: > fee_receipts.id]
+  credit_note_id uuid [ref: > credit_notes.id]
+  refund_id uuid [ref: > fee_refunds.id]
+  write_off_id uuid [ref: > fee_write_offs.id]
+  scholarship_award_id uuid [ref: > scholarship_awards.id]
+  reverses_id uuid [ref: > fee_ledger_entries.id]
+  journal_entry_id uuid [ref: > journal_entries.id]
+  billing_run_id uuid [ref: > billing_runs.id]
+  created_by uuid [ref: > users.id]
+  created_at timestamptz [not null]
+  indexes {
+    (school_id, fee_account_id, entry_date)
+    (school_id, fiscal_year_id, entry_date)
+    (school_id, installment_id)
+  }
+  Note: 'Append-only (trigger). Corrections are REVERSAL rows.'
+}
+
+Table payment_allocations {
+  id uuid [pk]
+  school_id uuid [not null, ref: > schools.id]
+  fee_account_id uuid [not null, ref: > fee_accounts.id]
+  payment_entry_id uuid [not null, ref: > fee_ledger_entries.id]
+  installment_id uuid [not null, ref: > fee_installments.id]
+  fee_head_id uuid [ref: > fee_heads.id, note: 'head-level allocation for head-wise collection reports']
+  amount numeric(14,2) [not null, note: 'CHECK > 0']
+  created_at timestamptz [not null]
+  Note: 'Invariant: Σ allocations(payment) ≤ payment amount; remainder = advance, consumed FIFO by new charges (v1 rule).'
+}
+
+Table fee_receipts {
+  id uuid [pk]
+  school_id uuid [not null, ref: > schools.id]
+  receipt_no text [not null, note: 'UNIQUE (school_id, receipt_no)']
+  fee_account_id uuid [not null, ref: > fee_accounts.id]
+  fiscal_year_id uuid [not null, ref: > fiscal_years.id]
+  paid_on date [not null]
+  method payment_method [not null]
+  amount numeric(14,2) [not null]
+  cash_bank_account_id uuid [not null, ref: > accounts.id]
+  bank_reference text [note: 'voucher / transaction / cheque no']
+  bank_file_id uuid [ref: > files.id, note: 'voucher scan (blueprint 21 banking evidence)']
+  verification verification_status [not null, default: 'NOT_REQUIRED']
+  verified_by uuid [ref: > users.id]
+  verified_at timestamptz
+  snapshot jsonb [not null, note: 'what was printed: opening, lines, closing, school header']
+  journal_entry_id uuid [not null, ref: > journal_entries.id]
+  is_voided boolean [not null, default: false]
+  voided_by uuid [ref: > users.id]
+  voided_at timestamptz
+  void_reason text
+  idempotency_key text
+  created_by uuid [not null, ref: > users.id]
+  created_at timestamptz [not null]
+  indexes {
+    (school_id, paid_on)
+    (school_id, verification)
+  }
+}
+
+Table credit_notes {
+  id uuid [pk]
+  school_id uuid [not null, ref: > schools.id]
+  credit_note_no text [not null]
+  fee_account_id uuid [not null, ref: > fee_accounts.id]
+  kind text [not null, note: 'AUTO (scholarship release) | MANUAL']
+  reason text [not null]
+  amount numeric(14,2) [not null]
+  lines jsonb [not null]
+  journal_entry_id uuid [ref: > journal_entries.id]
+  created_by uuid [ref: > users.id]
+  created_at timestamptz [not null]
+}
+
+Table fee_refunds {
+  id uuid [pk]
+  school_id uuid [not null, ref: > schools.id]
+  refund_no text [not null]
+  fee_account_id uuid [not null, ref: > fee_accounts.id]
+  amount numeric(14,2) [not null]
+  method payment_method [not null]
+  cash_bank_account_id uuid [not null, ref: > accounts.id]
+  reference text
+  reason text [not null]
+  approved_by uuid [not null, ref: > users.id, note: 'fees.refund.approve']
+  journal_entry_id uuid [not null, ref: > journal_entries.id]
+  created_by uuid [ref: > users.id]
+  created_at timestamptz [not null]
+}
+
+Table fee_write_offs {
+  id uuid [pk]
+  school_id uuid [not null, ref: > schools.id]
+  write_off_no text [not null]
+  fee_account_id uuid [not null, ref: > fee_accounts.id]
+  amount numeric(14,2) [not null]
+  reason text [not null]
+  approved_by uuid [not null, ref: > users.id]
+  journal_entry_id uuid [not null, ref: > journal_entries.id]
+  created_at timestamptz [not null]
+}
+
+Table deposit_transactions {
+  id uuid [pk]
+  school_id uuid [not null, ref: > schools.id]
+  student_id uuid [not null, ref: > students.user_id]
+  type text [not null, note: 'DEPOSIT | SETTLEMENT | FORFEITURE | REFUND | VOID']
+  amount numeric(14,2) [not null, note: 'signed']
+  running_balance numeric(14,2) [not null]
+  method payment_method
+  description text
+  receipt_no text
+  journal_entry_id uuid [ref: > journal_entries.id]
+  fiscal_year_id uuid [not null, ref: > fiscal_years.id]
+  voids_id uuid [ref: > deposit_transactions.id]
+  created_by uuid [ref: > users.id]
+  created_at timestamptz [not null]
+  Note: 'Dharauti (refundable deposits) — v1 DharautiTransaction. Append-only.'
+}
+
+Table billing_runs {
+  id uuid [pk]
+  school_id uuid [not null, ref: > schools.id]
+  run_date date [not null]
+  scope jsonb [not null, note: 'which accounts / due window']
+  status text [not null, note: 'RUNNING | DONE | DONE_WITH_ERRORS']
+  billed_count int [not null, default: 0]
+  skipped_count int [not null, default: 0]
+  failed_count int [not null, default: 0]
+  job_id uuid [ref: > jobs.id]
+  triggered_by uuid [ref: > users.id, note: 'null = scheduler']
+  created_at timestamptz [not null]
+}
+
+Table billing_run_items {
+  id uuid [pk]
+  school_id uuid [not null, ref: > schools.id]
+  billing_run_id uuid [not null, ref: > billing_runs.id]
+  installment_id uuid [not null, ref: > fee_installments.id]
+  status text [not null, note: 'BILLED | SKIPPED | FAILED']
+  amount numeric(14,2)
+  error text
+  indexes {
+    (installment_id) [unique, note: 'WHERE status = BILLED — an installment is billed exactly once']
+  }
+}
+
+//////////////////////////////////////////////////////////////
+// Scholarships (blueprint 08)
+//////////////////////////////////////////////////////////////
+
+Table sponsors {
+  id uuid [pk]
+  school_id uuid [not null, ref: > schools.id]
+  name text [not null]
+  kind text [not null, note: 'GOVERNMENT | CTEVT | NGO | PRIVATE | INDIVIDUAL']
+  contact text
+  receivable_account_id uuid [ref: > accounts.id, note: 'for reimbursement tracking']
+}
+
+Table scholarship_schemes {
+  id uuid [pk]
+  school_id uuid [not null, ref: > schools.id]
+  name text [not null]
+  category scholarship_category [not null]
+  sponsor_id uuid [ref: > sponsors.id]
+  discount_type discount_type [not null]
+  discount_value numeric(14,2) [not null]
+  target_fee_head_ids uuid[] [not null]
+  default_duration scholarship_duration [not null, default: 'FULL_PROGRAMME']
+  renewal_rule jsonb [note: 'merit renewal: {min_gpa, min_attendance} per period']
+  stipend_monthly numeric(14,2) [note: '[R2] stipend / allowance']
+  is_reimbursable boolean [not null, default: false, note: 'sponsor pays the school back']
+  is_active boolean [not null, default: true]
+}
+
+Table scholarship_quotas {
+  id uuid [pk]
+  school_id uuid [not null, ref: > schools.id]
+  scheme_id uuid [not null, ref: > scholarship_schemes.id]
+  intake_id uuid [not null, ref: > intakes.id]
+  seats smallint [not null]
+  allocation_ref text [note: 'CTEVT allocation letter']
+  file_id uuid [ref: > files.id]
+  indexes {
+    (scheme_id, intake_id) [unique]
+  }
+}
+
+Table scholarship_awards {
+  id uuid [pk]
+  school_id uuid [not null, ref: > schools.id]
+  scheme_id uuid [not null, ref: > scholarship_schemes.id]
+  student_id uuid [not null, ref: > students.user_id]
+  fee_account_id uuid [not null, ref: > fee_accounts.id]
+  duration scholarship_duration [not null]
+  periods smallint [note: 'PERIODS duration']
+  valid_from date [not null]
+  valid_until date
+  apply_from apply_from [not null, default: 'RETROACTIVE']
+  status award_status [not null, default: 'ACTIVE']
+  applied_amount numeric(14,2) [not null, default: 0]
+  application_file_ids uuid[] [not null, default: '{}']
+  approved_by uuid [not null, ref: > users.id]
+  revoked_by uuid [ref: > users.id]
+  revoked_at timestamptz
+  revoke_reason text
+  indexes {
+    (school_id, scheme_id, status)
+  }
+  Note: 'Partial UNIQUE (fee_account_id, scheme_id) WHERE status = ACTIVE. Quota checked on award.'
+}
+
+Table scholarship_reimbursements {
+  id uuid [pk]
+  school_id uuid [not null, ref: > schools.id]
+  sponsor_id uuid [not null, ref: > sponsors.id]
+  fiscal_year_id uuid [not null, ref: > fiscal_years.id]
+  claimed_amount numeric(14,2) [not null]
+  claimed_on date
+  received_amount numeric(14,2) [not null, default: 0]
+  received_on date
+  journal_entry_id uuid [ref: > journal_entries.id]
+  file_ids uuid[] [not null, default: '{}']
+  Note: 'Outstanding reimbursement tracking (blueprint 08).'
+}
+
+//////////////////////////////////////////////////////////////
+// General ledger (v1 engine, ported)
+//////////////////////////////////////////////////////////////
+
+Table accounts {
+  id uuid [pk]
+  school_id uuid [not null, ref: > schools.id]
+  code text [not null, note: 'UNIQUE (school_id, code)']
+  name_en text [not null]
+  name_ne text
+  type account_type [not null]
+  sub_type text [note: 'CASH | BANK | RECEIVABLE | PAYABLE | INVENTORY | FIXED_ASSET | TAX_* | … (v1 AccountSubType)']
+  parent_id uuid [ref: > accounts.id]
+  is_system boolean [not null, default: false]
+  is_active boolean [not null, default: true]
+  bank_name text
+  bank_branch text
+  bank_account_no text
+  opening_debit numeric(14,2) [not null, default: 0]
+  opening_credit numeric(14,2) [not null, default: 0]
+  Note: 'Default chart seeded at provisioning (v1 chart).'
+}
+
+Table journal_entries {
+  id uuid [pk]
+  school_id uuid [not null, ref: > schools.id]
+  voucher_no text [not null, note: 'UNIQUE (school_id, voucher_no)']
+  voucher_type text [not null, note: 'JV | RV | PV | CV (contra) | SV']
+  date date [not null]
+  fiscal_year_id uuid [not null, ref: > fiscal_years.id]
+  narration text
+  reference text
+  source_entity text [note: 'fee_receipt | payroll | purchase_bill | … ; null = manual voucher']
+  source_id uuid
+  reverses_id uuid [ref: > journal_entries.id]
+  is_reversed boolean [not null, default: false]
+  created_by uuid [ref: > users.id]
+  created_at timestamptz [not null]
+  indexes {
+    (school_id, date)
+    (school_id, source_entity, source_id)
+  }
+  Note: 'Append-only. Trigger: Σ debit = Σ credit per entry (deferred constraint); no writes into a CLOSED fiscal year.'
+}
+
+Table journal_lines {
+  id uuid [pk]
+  school_id uuid [not null, ref: > schools.id]
+  journal_entry_id uuid [not null, ref: > journal_entries.id]
+  account_id uuid [not null, ref: > accounts.id]
+  debit numeric(14,2) [not null, default: 0]
+  credit numeric(14,2) [not null, default: 0]
+  description text
+  party_type party_type
+  party_id uuid
+  party_label text
+  department_id uuid [ref: > departments.id, note: '[R2] cost centre']
+  indexes {
+    (school_id, account_id)
+    (school_id, party_type, party_id)
+  }
+  Note: 'CHECK (debit = 0) <> (credit = 0).'
+}
+
+Table vendors {
+  id uuid [pk]
+  school_id uuid [not null, ref: > schools.id]
+  name text [not null]
+  name_ne text
+  pan_vat text
+  contact_person text
+  phone text
+  email text
+  address text
+  is_active boolean [not null, default: true]
+}
+
+Table purchase_bills {
+  id uuid [pk]
+  school_id uuid [not null, ref: > schools.id]
+  bill_no text [not null]
+  vendor_id uuid [not null, ref: > vendors.id]
+  bill_date date [not null]
+  is_vat_bill boolean [not null, default: false]
+  vat_rate numeric(5,2) [not null, default: 13]
+  sub_total numeric(14,2) [not null]
+  vat_amount numeric(14,2) [not null, default: 0]
+  total numeric(14,2) [not null]
+  payment_mode text [not null, note: 'CASH | CREDIT']
+  cash_bank_account_id uuid [ref: > accounts.id]
+  memo text
+  file_ids uuid[] [not null, default: '{}']
+  journal_entry_id uuid [not null, ref: > journal_entries.id]
+  indexes {
+    (school_id, vendor_id, bill_no) [unique]
+  }
+}
+
+Table purchase_bill_lines {
+  id uuid [pk]
+  school_id uuid [not null, ref: > schools.id]
+  purchase_bill_id uuid [not null, ref: > purchase_bills.id]
+  line_type text [not null, note: 'INVENTORY | EXPENSE | ASSET']
+  item_id uuid [ref: > inventory_items.id]
+  account_id uuid [ref: > accounts.id]
+  description text
+  quantity numeric(14,4)
+  unit_cost numeric(14,2) [not null]
+  amount numeric(14,2) [not null]
+  movement_id uuid [ref: > inventory_movements.id]
+}
+
+Table expense_entries {
+  id uuid [pk]
+  school_id uuid [not null, ref: > schools.id]
+  entry_no text [not null]
+  vendor_id uuid [ref: > vendors.id]
+  entry_date date [not null]
+  is_vat_bill boolean [not null, default: false]
+  vat_rate numeric(5,2) [not null, default: 13]
+  sub_total numeric(14,2) [not null]
+  vat_amount numeric(14,2) [not null, default: 0]
+  total numeric(14,2) [not null]
+  payment_mode text [not null]
+  cash_bank_account_id uuid [ref: > accounts.id]
+  memo text
+  file_ids uuid[] [not null, default: '{}']
+  journal_entry_id uuid [not null, ref: > journal_entries.id]
+}
+
+Table expense_entry_lines {
+  id uuid [pk]
+  school_id uuid [not null, ref: > schools.id]
+  expense_entry_id uuid [not null, ref: > expense_entries.id]
+  account_id uuid [not null, ref: > accounts.id]
+  description text
+  amount numeric(14,2) [not null]
+}
+
+Table vendor_payment_allocations {
+  id uuid [pk]
+  school_id uuid [not null, ref: > schools.id]
+  vendor_id uuid [not null, ref: > vendors.id]
+  payment_journal_entry_id uuid [not null, ref: > journal_entries.id]
+  purchase_bill_id uuid [ref: > purchase_bills.id]
+  expense_entry_id uuid [ref: > expense_entries.id]
+  amount numeric(14,2) [not null]
+  Note: 'Both bill ids null = advance to vendor.'
+}
+
+//////////////////////////////////////////////////////////////
+// Inventory and assets (v1 port; procurement workflow and lab registers are R2)
+//////////////////////////////////////////////////////////////
+
+Table inventory_items {
+  id uuid [pk]
+  school_id uuid [not null, ref: > schools.id]
+  code text [not null]
+  name_en text [not null]
+  name_ne text
+  unit text
+  category text [note: 'STATIONERY | UNIFORM | CONSUMABLE | TOOL | PRACTICAL_MATERIAL | OTHER']
+  stock_account_id uuid [not null, ref: > accounts.id]
+  cogs_account_id uuid [not null, ref: > accounts.id]
+  sales_account_id uuid [ref: > accounts.id]
+  qty_on_hand numeric(14,4) [not null, default: 0]
+  average_cost numeric(14,2) [not null, default: 0]
+  reorder_level numeric(14,4)
+  department_id uuid [ref: > departments.id]
+  is_active boolean [not null, default: true]
+}
+
+Table inventory_batches {
+  id uuid [pk]
+  school_id uuid [not null, ref: > schools.id]
+  item_id uuid [not null, ref: > inventory_items.id]
+  vendor_id uuid [ref: > vendors.id]
+  batch_no text
+  qty_received numeric(14,4) [not null]
+  qty_remaining numeric(14,4) [not null]
+  unit_cost numeric(14,2) [not null]
+  expiry_date date
+  received_on date [not null]
+}
+
+Table inventory_movements {
+  id uuid [pk]
+  school_id uuid [not null, ref: > schools.id]
+  item_id uuid [not null, ref: > inventory_items.id]
+  batch_id uuid [ref: > inventory_batches.id]
+  type text [not null, note: 'RECEIPT | ISSUE | SALE | ADJUST | TRANSFER']
+  quantity numeric(14,4) [not null, note: 'signed']
+  unit_cost numeric(14,2) [not null]
+  total_value numeric(14,2) [not null]
+  issued_to_user_id uuid [ref: > users.id, note: 'student tool kit / staff issue']
+  department_id uuid [ref: > departments.id]
+  journal_entry_id uuid [ref: > journal_entries.id]
+  date date [not null]
+  memo text
+  created_by uuid [ref: > users.id]
+}
+
+Table assets {
+  id uuid [pk]
+  school_id uuid [not null, ref: > schools.id]
+  tag text [not null, note: 'UNIQUE (school_id, tag); QR label']
+  name text [not null]
+  category text [not null]
+  room_id uuid [ref: > rooms.id]
+  department_id uuid [ref: > departments.id]
+  serial_no text
+  acquired_on date [not null]
+  cost numeric(14,2) [not null]
+  salvage_value numeric(14,2) [not null, default: 0]
+  useful_life_months smallint [not null]
+  asset_account_id uuid [not null, ref: > accounts.id]
+  depreciation_account_id uuid [not null, ref: > accounts.id]
+  acquisition_journal_entry_id uuid [ref: > journal_entries.id]
+  status text [not null, default: 'ACTIVE', note: 'ACTIVE | UNDER_MAINTENANCE | DISPOSED']
+  disposed_on date
+  disposal_proceeds numeric(14,2)
+  disposal_journal_entry_id uuid [ref: > journal_entries.id]
+  warranty_until date
+  notes text
+}
+
+Table asset_depreciation_entries {
+  id uuid [pk]
+  school_id uuid [not null, ref: > schools.id]
+  asset_id uuid [not null, ref: > assets.id]
+  period_end date [not null]
+  amount numeric(14,2) [not null]
+  journal_entry_id uuid [not null, ref: > journal_entries.id]
+  indexes {
+    (asset_id, period_end) [unique]
+  }
+}
+
+//////////////////////////////////////////////////////////////
+// Payroll (v1 port + components)
+//////////////////////////////////////////////////////////////
+
+Table salary_profiles {
+  user_id uuid [pk, ref: - users.id]
+  school_id uuid [not null, ref: > schools.id]
+  basic numeric(14,2) [not null, default: 0]
+  components jsonb [not null, default: '[]', note: '[{key, label, kind: EARNING|DEDUCTION, amount}] — allowances, loans, advances']
+  tds numeric(14,2) [not null, default: 0]
+  employee_pf numeric(14,2) [not null, default: 0]
+  employer_pf numeric(14,2) [not null, default: 0]
+  employee_ssf numeric(14,2) [not null, default: 0]
+  employer_ssf numeric(14,2) [not null, default: 0]
+  rate_per_period numeric(14,2) [note: '[R2] part-time period-based pay']
+  is_active boolean [not null, default: true]
+}
+
+Table payroll_runs {
+  id uuid [pk]
+  school_id uuid [not null, ref: > schools.id]
+  bs_year smallint [not null]
+  bs_month smallint [not null]
+  status text [not null, default: 'DRAFT', note: 'DRAFT | POSTED | PAID']
+  journal_entry_id uuid [ref: > journal_entries.id, note: 'accrual JV on POST']
+  posted_by uuid [ref: > users.id]
+  posted_at timestamptz
+  indexes {
+    (school_id, bs_year, bs_month) [unique]
+  }
+}
+
+Table payslips {
+  id uuid [pk]
+  school_id uuid [not null, ref: > schools.id]
+  payroll_run_id uuid [not null, ref: > payroll_runs.id]
+  user_id uuid [not null, ref: > users.id]
+  days_payable numeric(5,2) [not null, note: 'from staff_attendance and unpaid leave']
+  gross numeric(14,2) [not null]
+  lines jsonb [not null, note: 'earnings and deductions as computed']
+  tds numeric(14,2) [not null, default: 0]
+  employee_pf numeric(14,2) [not null, default: 0]
+  employee_ssf numeric(14,2) [not null, default: 0]
+  employer_pf numeric(14,2) [not null, default: 0]
+  employer_ssf numeric(14,2) [not null, default: 0]
+  net numeric(14,2) [not null]
+  paid_journal_entry_id uuid [ref: > journal_entries.id]
+  indexes {
+    (payroll_run_id, user_id) [unique]
+  }
+  Note: 'Staff see their own payslips in the portal (v1 "salary" page).'
+}

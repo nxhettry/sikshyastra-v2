@@ -1,0 +1,177 @@
+//////////////////////////////////////////////////////////////
+// 10 · Certificates, documents, compliance
+// Blueprint 20, 36, 39
+//////////////////////////////////////////////////////////////
+
+Enum document_kind {
+  CHARACTER
+  BONAFIDE
+  RECOMMENDATION
+  ENROLLMENT_VERIFICATION
+  TRANSFER
+  TRAINING_COMPLETION
+  INTERNSHIP_PLACEMENT
+  INTERNSHIP_COMPLETION
+  ID_CARD
+  PRACTICAL_PORTFOLIO
+  OTHER
+}
+
+Enum issued_status {
+  ISSUED
+  REVOKED
+}
+
+Table signatories {
+  id uuid [pk]
+  school_id uuid [not null, ref: > schools.id]
+  user_id uuid [ref: > users.id]
+  name_en text [not null]
+  name_ne text
+  designation_en text [not null]
+  designation_ne text
+  signature_file_id uuid [ref: > files.id]
+  stamp_file_id uuid [ref: > files.id]
+  is_active boolean [not null, default: true]
+}
+
+Table document_templates {
+  id uuid [pk]
+  school_id uuid [not null, ref: > schools.id]
+  kind document_kind [not null]
+  name text [not null]
+  language language [not null]
+  layout text [not null, note: 'print layout key (A4 portrait, A5, CR80 card)']
+  body jsonb [not null, note: 'structured blocks with {{placeholders}}; rendered by the print engine']
+  signatory_ids uuid[] [not null, default: '{}']
+  is_default boolean [not null, default: false, note: 'partial UNIQUE (school_id, kind, language) WHERE is_default']
+  is_active boolean [not null, default: true]
+}
+
+Table document_requests {
+  id uuid [pk]
+  school_id uuid [not null, ref: > schools.id]
+  student_id uuid [not null, ref: > students.user_id]
+  kind document_kind [not null]
+  purpose text
+  status text [not null, default: 'PENDING', note: 'PENDING | ISSUED | REJECTED']
+  issued_document_id uuid [ref: > issued_documents.id]
+  decided_by uuid [ref: > users.id]
+  created_at timestamptz [not null]
+  Note: 'Student portal requests (blueprint 30).'
+}
+
+Table issued_documents {
+  id uuid [pk]
+  school_id uuid [not null, ref: > schools.id]
+  reference_no text [not null, note: 'UNIQUE (school_id, reference_no); from number_formats certificate_<kind>']
+  kind document_kind [not null]
+  template_id uuid [not null, ref: > document_templates.id]
+  subject_user_id uuid [not null, ref: > users.id, note: 'student or staff the document is about']
+  data_snapshot jsonb [not null, note: 'every value printed, frozen at issue']
+  file_id uuid [ref: > files.id, note: 'rendered PDF']
+  verify_token text [not null, unique, note: '128-bit random; QR → <slug>.sikshyastra.com/verify/<token>']
+  status issued_status [not null, default: 'ISSUED']
+  valid_until date [note: 'ID cards']
+  issued_by uuid [not null, ref: > users.id]
+  issued_at timestamptz [not null]
+  revoked_by uuid [ref: > users.id]
+  revoked_at timestamptz
+  revoke_reason text
+  indexes {
+    (school_id, subject_user_id, kind)
+  }
+  Note: 'Institution-issued only. The public verify page shows kind, name, date, status — nothing else.'
+}
+
+Table official_documents {
+  id uuid [pk]
+  school_id uuid [not null, ref: > schools.id]
+  student_id uuid [not null, ref: > students.user_id]
+  kind text [not null, note: 'CTEVT_TRANSCRIPT | CTEVT_PROVISIONAL | CTEVT_CHARACTER | CTEVT_CERTIFICATE | MIGRATION']
+  document_no text
+  received_on date
+  handed_over_on date
+  handed_to text [note: 'name of the person who collected it']
+  file_id uuid [ref: > files.id]
+  notes text
+  Note: 'Tracks CTEVT-issued documents (blueprint 20): kept separate from institution-issued ones.'
+}
+
+//////////////////////////////////////////////////////////////
+// Institutional document vault
+//////////////////////////////////////////////////////////////
+
+Table institution_documents {
+  id uuid [pk]
+  school_id uuid [not null, ref: > schools.id]
+  category text [not null, note: 'AFFILIATION | RENEWAL | REGISTRATION | ACCREDITATION_EVIDENCE | AUDIT_REPORT | COUNCIL | MOU | POLICY | LETTER | OTHER']
+  title text [not null]
+  reference_no text
+  issued_on date
+  expires_on date [note: 'REMINDERS 60/30/7 days before']
+  visible_to_roles uuid[] [not null, default: '{}', note: 'role ids; empty = documents.view holders']
+  current_version_id uuid [ref: > institution_document_versions.id]
+  is_archived boolean [not null, default: false]
+}
+
+Table institution_document_versions {
+  id uuid [pk]
+  school_id uuid [not null, ref: > schools.id]
+  document_id uuid [not null, ref: > institution_documents.id]
+  version_no smallint [not null]
+  file_id uuid [not null, ref: > files.id]
+  note text
+  uploaded_by uuid [not null, ref: > users.id]
+  created_at timestamptz [not null]
+  indexes {
+    (document_id, version_no) [unique]
+  }
+}
+
+Table correspondence {
+  id uuid [pk]
+  school_id uuid [not null, ref: > schools.id]
+  direction text [not null, note: 'DARTA (incoming) | CHALANI (outgoing)']
+  number text [not null, note: 'UNIQUE (school_id, direction, fiscal_year_id, number)']
+  fiscal_year_id uuid [not null, ref: > fiscal_years.id]
+  date date [not null]
+  party text [not null]
+  subject text [not null]
+  file_id uuid [ref: > files.id]
+  Note: '[R2] Darta / Chalani register (blueprint 28).'
+}
+
+//////////////////////////////////////////////////////////////
+// CTEVT reporting and submissions
+//////////////////////////////////////////////////////////////
+
+Table compliance_deadlines {
+  id uuid [pk]
+  school_id uuid [not null, ref: > schools.id]
+  kind text [not null, note: 'CTEVT_REGISTRATION | EXAM_FORM | IA_SUBMISSION | ANNUAL_REPORT | QUARTERLY_REPORT | AFFILIATION_RENEWAL | IEMIS | OTHER']
+  title text [not null]
+  due_on date [not null]
+  province_id smallint [ref: > geo_provinces.id]
+  source_ref text [note: 'CTEVT notice']
+  related_entity text
+  related_id uuid
+  status text [not null, default: 'OPEN', note: 'OPEN | DONE | MISSED']
+  Note: 'Shown on the principal dashboard and in REMINDERS.'
+}
+
+Table compliance_submissions {
+  id uuid [pk]
+  school_id uuid [not null, ref: > schools.id]
+  deadline_id uuid [ref: > compliance_deadlines.id]
+  report_key text [not null, note: 'template used, e.g. ctevt.enrollment, ctevt.ia_ledger, iemis.students']
+  parameters jsonb [not null, note: 'filters the export was generated with']
+  export_file_id uuid [ref: > files.id, note: 'what we generated']
+  submitted_on date
+  submitted_via text [note: 'ITMS | IEMIS | EMAIL | HAND_DELIVERY | OTHER']
+  reference text
+  evidence_file_ids uuid[] [not null, default: '{}', note: 'acknowledgements, bank vouchers']
+  submitted_by uuid [ref: > users.id]
+  notes text
+  Note: 'Submission history and evidence (blueprint 36). Direct ITMS/IEMIS APIs are R3.'
+}

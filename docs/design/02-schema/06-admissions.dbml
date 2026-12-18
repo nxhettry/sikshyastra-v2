@@ -1,0 +1,102 @@
+//////////////////////////////////////////////////////////////
+// 06 · Admissions
+// Blueprint 06 · R1 core (enquiry → application → selection → conversion);
+// public online form is [R2].
+//////////////////////////////////////////////////////////////
+
+Enum enquiry_status {
+  OPEN
+  FOLLOW_UP
+  APPLIED [note: 'converted into an application']
+  CLOSED
+}
+
+Enum application_status {
+  DRAFT
+  SUBMITTED
+  DOCS_VERIFIED
+  SHORTLISTED
+  SELECTED
+  WAITLISTED
+  REJECTED
+  CANCELLED
+  ENROLLED [note: 'converted to student; terminal']
+}
+
+Table admission_rounds {
+  id uuid [pk]
+  school_id uuid [not null, ref: > schools.id]
+  intake_id uuid [not null, ref: > intakes.id]
+  name text [not null, note: 'e.g. "Full-fee 2083/84", "Scholarship quota 2083/84"']
+  quota_kind text [not null, default: 'FULL_FEE', note: 'FULL_FEE | SCHOLARSHIP | OTHER']
+  seats smallint [not null, note: 'SUM over rounds ≤ intakes.seats (service check)']
+  opens_on date
+  closes_on date
+  eligibility_rules jsonb [note: 'e.g. {min_see_gpa:2.0, required_subjects:{"Science":"C+"}} — configurable per CTEVT notice']
+  ctevt_notice_ref text
+  enrollment_fee_head_id uuid [ref: > fee_heads.id]
+  is_active boolean [not null, default: true]
+}
+
+Table admission_enquiries {
+  id uuid [pk]
+  school_id uuid [not null, ref: > schools.id]
+  name text [not null]
+  phone text [not null]
+  email text
+  programme_id uuid [ref: > programmes.id]
+  source text [note: 'walk-in | phone | facebook | referral | website']
+  status enquiry_status [not null, default: 'OPEN']
+  next_follow_up_on date
+  notes text
+  assigned_to uuid [ref: > users.id]
+  application_id uuid [ref: > admission_applications.id]
+  indexes {
+    (school_id, status, next_follow_up_on)
+  }
+}
+
+Table admission_enquiry_notes {
+  id uuid [pk]
+  school_id uuid [not null, ref: > schools.id]
+  enquiry_id uuid [not null, ref: > admission_enquiries.id]
+  note text [not null]
+  created_by uuid [not null, ref: > users.id]
+  created_at timestamptz [not null]
+}
+
+Table admission_applications {
+  id uuid [pk]
+  school_id uuid [not null, ref: > schools.id]
+  round_id uuid [not null, ref: > admission_rounds.id]
+  application_no text [not null, note: 'UNIQUE (school_id, application_no)']
+  status application_status [not null, default: 'DRAFT']
+  applicant jsonb [not null, note: 'personal + address + guardian + prior education; same zod shape as the student form']
+  ctevt_application_ref text [note: 'CTEVT online application / entrance reference']
+  entrance_roll_no text
+  entrance_score numeric(6,2)
+  merit_rank int
+  quota_category text [note: 'e.g. Dalit, Female, Remote district — for scholarship quota rounds']
+  waitlist_position int
+  decision_note text
+  decided_by uuid [ref: > users.id]
+  decided_at timestamptz
+  student_id uuid [ref: > students.user_id, note: 'set on conversion']
+  version int [not null, default: 1]
+  indexes {
+    (school_id, round_id, status)
+    (round_id, merit_rank)
+  }
+  Note: 'Selection rules are data on the round; a merit list can be imported (import_batches kind=merit_list).'
+}
+
+Table admission_documents {
+  id uuid [pk]
+  school_id uuid [not null, ref: > schools.id]
+  application_id uuid [not null, ref: > admission_applications.id]
+  category text [not null]
+  file_id uuid [not null, ref: > files.id]
+  is_verified boolean [not null, default: false]
+  verified_by uuid [ref: > users.id]
+  Note: 'Copied to student_documents on conversion.'
+}

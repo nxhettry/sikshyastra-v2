@@ -1,0 +1,63 @@
+// Sikshyastra v2 — database schema (Postgres 17)
+// Draft v1 · 2026-12-18 · see ../01-system-design.md
+//
+// The schema is split by area (00 … 12). To view the whole diagram:
+//   cat docs/design/02-schema/*.dbml > /tmp/sikshyastra.dbml
+// then paste into https://dbdiagram.io or ChartDB ("Import DBML").
+//
+// Conventions
+//   - id: uuid (gen_random_uuid()) unless noted; bigint identity for high-volume append-only tables
+//     (attendance_marks, biometric_punches, activity_log, notifications).
+//   - TENANCY: every table with a `school_id` column is school-owned and has UNIQUE (school_id, id).
+//     Every reference between two school-owned tables is a COMPOSITE foreign key
+//     (school_id, x_id) → x(school_id, id). For readability the Refs below are written on the single
+//     column; the migration creates them composite. A row in school A cannot reference school B.
+//   - Global tables (no school_id): platform_*, plans, geo_*, catalog_*, schools itself.
+//   - Timestamps: timestamptz (UTC). Business days: `date` = the AD date of the Nepal day.
+//     Columns filtered by BS month also store bs_year / bs_month (smallint).
+//   - Money: numeric(14,2). Marks: numeric(6,2). Hours: numeric(7,2). Quantities: numeric(14,4).
+//     (v1 used float for money — fixed here.)
+//   - Bilingual text: name_en (required) + name_ne (optional) where documents print Nepali.
+//   - Audit columns on editable tables: created_at, updated_at, created_by, updated_by (users.id).
+//     Omitted from the listings below to keep them short; append-only tables have created_* only.
+//   - `version int` on documents edited by several people → compare-and-swap update, 409 on conflict.
+//   - Soft state over deletes: master data uses is_active / archived_at; money, marks and logs are never
+//     deleted (Restrict FKs + triggers).
+//   - Partial unique indexes, CHECKs and triggers that DBML cannot express are listed in each table's
+//     Note and are created in raw SQL in the Prisma migration.
+//   - [R2] marks a table or column that is designed now but built in release 2.
+
+Project sikshyastra {
+  database_type: 'PostgreSQL'
+  Note: 'Multi-school SaaS for CTEVT-affiliated technical schools in Nepal'
+}
+
+//////////////////////////////////////////////////////////////
+// Shared enums
+//////////////////////////////////////////////////////////////
+
+Enum language {
+  en
+  ne
+}
+
+Enum calendar_display {
+  BS
+  AD
+}
+
+Enum gender {
+  MALE
+  FEMALE
+  OTHER
+}
+
+Enum day_of_week {
+  SUN
+  MON
+  TUE
+  WED
+  THU
+  FRI
+  SAT
+}

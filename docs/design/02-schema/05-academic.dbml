@@ -1,0 +1,421 @@
+//////////////////////////////////////////////////////////////
+// 05 · Academic structure
+// Blueprint 04, 05 · 01-system-design §6
+//
+//   programme → curriculum_version → curriculum_period → curriculum_subject → assessment_component
+//   programme + curriculum_version → intake → batch → batch_period (batch X in semester N)
+//   student → enrollment (in batch) → student_period_record (per batch_period) → subject_registration
+//////////////////////////////////////////////////////////////
+
+Enum programme_level {
+  DIPLOMA
+  PRE_DIPLOMA
+  TSLC
+  SHORT_TERM
+  APPRENTICESHIP
+  OTHER
+}
+
+Enum structure_kind {
+  SEMESTER
+  ANNUAL
+  HOURS [note: 'short-term: hour-based, one period']
+  MODULE [note: 'competency modules / apprenticeship phases']
+}
+
+Enum curriculum_status {
+  DRAFT
+  ACTIVE [note: 'immutable once any batch uses it (trigger)']
+  RETIRED
+}
+
+Enum subject_kind {
+  THEORY
+  PRACTICAL
+  THEORY_PRACTICAL
+  PROJECT
+  OJT
+}
+
+Enum component_kind {
+  THEORY_INTERNAL
+  THEORY_FINAL
+  PRACTICAL_INTERNAL
+  PRACTICAL_FINAL
+  PROJECT
+  OJT_INDUSTRY
+  OJT_INSTITUTION
+  OJT_EXTERNAL
+}
+
+Enum batch_period_status {
+  PLANNED
+  RUNNING
+  EXAMS [note: 'teaching over, exams in progress']
+  CLOSED [note: 'results computed, promotion done; read-only']
+}
+
+Enum enrollment_status {
+  ACTIVE
+  COMPLETED
+  LEFT
+  TRANSFERRED [note: 'moved to another batch of the same programme (e.g. repeat with a later intake)']
+}
+
+Enum enrollment_join {
+  FRESH
+  LATERAL
+  TRANSFER_IN
+  READMISSION
+}
+
+Enum period_record_status {
+  REGULAR
+  REPEAT
+  DEFERRED
+  PROMOTED
+  PROMOTED_WITH_BACK [note: 'promoted carrying failed subjects as back papers']
+  HELD_BACK
+  LEFT
+}
+
+Enum registration_kind {
+  REGULAR
+  BACK [note: 'partial / back paper of an earlier period']
+  ELECTIVE
+  EXEMPT
+}
+
+Table programmes {
+  id uuid [pk]
+  school_id uuid [not null, ref: > schools.id]
+  catalog_programme_id uuid [ref: > catalog_programmes.id]
+  code text [not null, note: 'UNIQUE (school_id, code)']
+  name_en text [not null]
+  name_ne text
+  level programme_level [not null]
+  trade text
+  department_id uuid [ref: > departments.id]
+  is_active boolean [not null, default: true]
+}
+
+Table programme_approvals {
+  id uuid [pk]
+  school_id uuid [not null, ref: > schools.id]
+  programme_id uuid [not null, ref: > programmes.id]
+  approved_seats smallint [not null]
+  affiliation_no text
+  approved_on date
+  valid_until date [note: 'renewal reminder via REMINDERS job']
+  file_id uuid [ref: > files.id]
+  Note: 'Affiliation history and approved intake capacity (blueprint 02, 36).'
+}
+
+Table grading_schemes {
+  id uuid [pk]
+  school_id uuid [not null, ref: > schools.id]
+  name text [not null]
+  catalog_scheme_id uuid [ref: > catalog_grading_schemes.id]
+  bands jsonb [not null, note: '[{min_pct, grade, grade_point, remark}] descending']
+  divisions jsonb [note: '[{min_pct, label}] e.g. Distinction 80, First 65, Second 50, Pass 40']
+  gpa_mode text [not null, default: 'CREDIT_WEIGHTED', note: 'CREDIT_WEIGHTED | SIMPLE | NONE']
+  grace_rule jsonb [note: '{max_marks:3, max_subjects:1, components:[THEORY_FINAL]} or null']
+  decimals smallint [not null, default: 2]
+  show_rank boolean [not null, default: false]
+  is_locked boolean [not null, default: false, note: 'true once used by a published result']
+  Note: 'Validated by packages/grading. Replaces v1 School.gradingScale JSON.'
+}
+
+Table curriculum_versions {
+  id uuid [pk]
+  school_id uuid [not null, ref: > schools.id]
+  programme_id uuid [not null, ref: > programmes.id]
+  catalog_curriculum_id uuid [ref: > catalog_curricula.id, note: 'template it was adopted from']
+  label text [not null, note: 'e.g. "2079 revision"']
+  status curriculum_status [not null, default: 'DRAFT']
+  structure structure_kind [not null]
+  period_count smallint [not null, note: '6 for 3-year/6-semester diploma']
+  duration_months smallint
+  total_hours numeric(7,2) [note: 'HOURS structure']
+  max_completion_years smallint [note: 'programme completion deadline (blueprint 04, 18)']
+  attendance_threshold numeric(5,2) [note: 'per-subject % for exam eligibility; null = school default']
+  grading_scheme_id uuid [not null, ref: > grading_schemes.id]
+  ia_weighting jsonb [note: 'default internal-assessment blend: [{source:"UNIT_TEST",weight:10},…]; exams may override']
+  ojt_required_hours numeric(7,2)
+  source_file_id uuid [ref: > files.id, note: 'curriculum PDF']
+  activated_at timestamptz
+  indexes {
+    (school_id, programme_id, label) [unique]
+  }
+}
+
+Table curriculum_periods {
+  id uuid [pk]
+  school_id uuid [not null, ref: > schools.id]
+  curriculum_version_id uuid [not null, ref: > curriculum_versions.id]
+  sequence smallint [not null, note: '1…period_count']
+  name_en text [not null, note: 'e.g. "First Year, First Semester"']
+  name_ne text
+  weeks smallint
+  indexes {
+    (curriculum_version_id, sequence) [unique]
+  }
+}
+
+Table curriculum_subjects {
+  id uuid [pk]
+  school_id uuid [not null, ref: > schools.id]
+  curriculum_period_id uuid [not null, ref: > curriculum_periods.id]
+  code text [not null]
+  name_en text [not null]
+  name_ne text
+  kind subject_kind [not null]
+  credit_hours numeric(4,1)
+  theory_hours numeric(6,2) [not null, default: 0]
+  tutorial_hours numeric(6,2) [not null, default: 0]
+  practical_hours numeric(6,2) [not null, default: 0]
+  is_elective boolean [not null, default: false]
+  elective_group text [note: 'students pick one subject per group']
+  is_common boolean [not null, default: false, note: 'taught jointly across programmes (blueprint 05)']
+  attendance_threshold numeric(5,2) [note: 'overrides the curriculum value for this subject']
+  sort_order smallint [not null, default: 0]
+  indexes {
+    (curriculum_period_id, code) [unique]
+  }
+}
+
+Table assessment_components {
+  id uuid [pk]
+  school_id uuid [not null, ref: > schools.id]
+  curriculum_subject_id uuid [not null, ref: > curriculum_subjects.id]
+  kind component_kind [not null]
+  is_internal boolean [not null, note: 'internal = assessed by the school; external = CTEVT / external examiner']
+  full_marks numeric(6,2) [not null]
+  pass_marks numeric(6,2) [not null]
+  independent_pass boolean [not null, default: true, note: 'must be passed on its own (blueprint 19)']
+  indexes {
+    (curriculum_subject_id, kind) [unique]
+  }
+  Note: 'e.g. theory internal 20/8 · theory final 60/24 · practical internal 20/8. CHECK pass_marks ≤ full_marks.'
+}
+
+Table curriculum_units {
+  id uuid [pk]
+  school_id uuid [not null, ref: > schools.id]
+  curriculum_subject_id uuid [not null, ref: > curriculum_subjects.id]
+  sequence smallint [not null]
+  title text [not null]
+  is_practical boolean [not null, default: false]
+  hours numeric(6,2)
+  objectives text
+}
+
+Table curriculum_topics {
+  id uuid [pk]
+  school_id uuid [not null, ref: > schools.id]
+  unit_id uuid [not null, ref: > curriculum_units.id]
+  sequence smallint [not null]
+  title text [not null]
+  hours numeric(6,2)
+  Note: 'Syllabus tree (replaces v1 Syllabus.units JSON). Lesson plans and logbook entries point at topics.'
+}
+
+Table competencies {
+  id uuid [pk]
+  school_id uuid [not null, ref: > schools.id]
+  curriculum_subject_id uuid [not null, ref: > curriculum_subjects.id]
+  code text
+  title text [not null]
+  required_hours numeric(6,2)
+  required_repetitions smallint [not null, default: 1]
+  needs_evidence boolean [not null, default: false]
+  sort_order smallint [not null, default: 0]
+  Note: 'Practical skills checklist (blueprint 12). Practical records (09) are made against these.'
+}
+
+Table subject_equivalences {
+  id uuid [pk]
+  school_id uuid [not null, ref: > schools.id]
+  from_subject_id uuid [not null, ref: > curriculum_subjects.id]
+  to_subject_id uuid [not null, ref: > curriculum_subjects.id]
+  note text
+  Note: 'Maps subjects across curriculum versions for back papers and transfers (blueprint 04).'
+}
+
+//////////////////////////////////////////////////////////////
+// Calendar
+//////////////////////////////////////////////////////////////
+
+Table academic_sessions {
+  id uuid [pk]
+  school_id uuid [not null, ref: > schools.id]
+  label text [not null, note: '"2083/84"; UNIQUE (school_id, label)']
+  start_date date [not null]
+  end_date date [not null]
+  is_current boolean [not null, default: false, note: 'partial UNIQUE (school_id) WHERE is_current']
+  admission_opens date
+  admission_closes date
+  Note: 'Reporting and fee label only. Progression runs on batch_periods.'
+}
+
+Table calendar_events {
+  id uuid [pk]
+  school_id uuid [not null, ref: > schools.id]
+  kind text [not null, note: 'HOLIDAY | EVENT | EXAM | DEADLINE | MEETING']
+  title_en text [not null]
+  title_ne text
+  start_date date [not null]
+  end_date date [not null]
+  is_school_off boolean [not null, default: false, note: 'holidays: not counted in attendance denominators']
+  programme_ids uuid[] [note: 'empty = whole school']
+  batch_ids uuid[]
+  created_by uuid [ref: > users.id]
+  indexes {
+    (school_id, start_date)
+  }
+}
+
+//////////////////////////////////////////////////////////////
+// Cohorts
+//////////////////////////////////////////////////////////////
+
+Table intakes {
+  id uuid [pk]
+  school_id uuid [not null, ref: > schools.id]
+  programme_id uuid [not null, ref: > programmes.id]
+  curriculum_version_id uuid [not null, ref: > curriculum_versions.id, note: 'CHECK same programme (trigger)']
+  intake_bs_year smallint [not null]
+  label text [not null, note: 'e.g. "DCE 2081"']
+  seats smallint [not null]
+  starts_on date
+  indexes {
+    (school_id, programme_id, intake_bs_year, label) [unique]
+  }
+}
+
+Table batches {
+  id uuid [pk]
+  school_id uuid [not null, ref: > schools.id]
+  intake_id uuid [not null, ref: > intakes.id]
+  name text [not null, note: 'usually one batch per intake; morning/day shifts = two batches']
+  shift text
+  is_active boolean [not null, default: true]
+  indexes {
+    (intake_id, name) [unique]
+  }
+}
+
+Table sections {
+  id uuid [pk]
+  school_id uuid [not null, ref: > schools.id]
+  batch_id uuid [not null, ref: > batches.id]
+  name text [not null, note: 'A, B …']
+  capacity smallint
+  advisor_user_id uuid [ref: > users.id, note: 'class teacher / advisor']
+  indexes {
+    (batch_id, name) [unique]
+  }
+}
+
+Table practical_groups {
+  id uuid [pk]
+  school_id uuid [not null, ref: > schools.id]
+  batch_period_id uuid [not null, ref: > batch_periods.id]
+  name text [not null, note: 'P1, P2 …']
+  section_id uuid [ref: > sections.id]
+  indexes {
+    (batch_period_id, name) [unique]
+  }
+}
+
+Table practical_group_members {
+  school_id uuid [not null, ref: > schools.id]
+  practical_group_id uuid [not null, ref: > practical_groups.id]
+  student_id uuid [not null, ref: > students.user_id]
+  indexes {
+    (practical_group_id, student_id) [pk]
+  }
+  Note: 'A student is in at most one group per batch_period (trigger).'
+}
+
+Table batch_periods {
+  id uuid [pk]
+  school_id uuid [not null, ref: > schools.id]
+  batch_id uuid [not null, ref: > batches.id]
+  curriculum_period_id uuid [not null, ref: > curriculum_periods.id, note: 'CHECK belongs to the batch\'s curriculum (trigger)']
+  status batch_period_status [not null, default: 'PLANNED']
+  starts_on date [not null]
+  ends_on date [not null]
+  teaching_ends_on date
+  academic_session_id uuid [ref: > academic_sessions.id]
+  closed_at timestamptz
+  closed_by uuid [ref: > users.id]
+  indexes {
+    (batch_id, curriculum_period_id) [unique]
+    (school_id, status)
+  }
+  Note: '"Batch DCE 2081 is in Semester 3, Baisakh–Bhadra 2083". Replaces v1 AcademicTerm + BatchPlacement + Class.'
+}
+
+Table enrollments {
+  id uuid [pk]
+  school_id uuid [not null, ref: > schools.id]
+  student_id uuid [not null, ref: > students.user_id]
+  batch_id uuid [not null, ref: > batches.id]
+  section_id uuid [ref: > sections.id]
+  roll_no text
+  join_kind enrollment_join [not null, default: 'FRESH']
+  status enrollment_status [not null, default: 'ACTIVE']
+  joined_on date [not null]
+  ended_on date
+  previous_enrollment_id uuid [ref: > enrollments.id]
+  indexes {
+    (school_id, batch_id, status)
+    (batch_id, roll_no) [unique, note: 'WHERE roll_no IS NOT NULL']
+  }
+  Note: 'Partial UNIQUE (school_id, student_id) WHERE status = ACTIVE: a student is in one batch at a time.'
+}
+
+Table student_period_records {
+  id uuid [pk]
+  school_id uuid [not null, ref: > schools.id]
+  enrollment_id uuid [not null, ref: > enrollments.id]
+  batch_period_id uuid [not null, ref: > batch_periods.id]
+  status period_record_status [not null, default: 'REGULAR']
+  result_status text [note: 'PASS | FAIL | WITHHELD | INCOMPLETE — set at period close']
+  decided_at timestamptz
+  decided_by uuid [ref: > users.id]
+  indexes {
+    (enrollment_id, batch_period_id) [unique]
+    (school_id, batch_period_id, status)
+  }
+  Note: 'One row per student per semester they sit in. Promotion writes the next row; reversible within the promotion run.'
+}
+
+Table subject_registrations {
+  id uuid [pk]
+  school_id uuid [not null, ref: > schools.id]
+  student_period_record_id uuid [not null, ref: > student_period_records.id]
+  curriculum_subject_id uuid [not null, ref: > curriculum_subjects.id]
+  kind registration_kind [not null, default: 'REGULAR']
+  original_period_record_id uuid [ref: > student_period_records.id, note: 'BACK: the period the subject was first taken in']
+  cleared_at timestamptz [note: 'set when the subject is passed (internal + official)']
+  indexes {
+    (student_period_record_id, curriculum_subject_id) [unique]
+    (school_id, curriculum_subject_id, kind)
+  }
+  Note: 'What a student is examined in this period: regular subjects, chosen electives and carried back papers.'
+}
+
+Table promotion_runs {
+  id uuid [pk]
+  school_id uuid [not null, ref: > schools.id]
+  from_batch_period_id uuid [not null, ref: > batch_periods.id]
+  to_batch_period_id uuid [ref: > batch_periods.id, note: 'null when graduating']
+  status text [not null, note: 'PREVIEW | COMMITTED | REVERSED']
+  decisions jsonb [not null, note: 'per student: PROMOTE | PROMOTE_WITH_BACK | HOLD | REPEAT | GRADUATE']
+  committed_at timestamptz
+  committed_by uuid [ref: > users.id]
+  reversed_at timestamptz
+  reversed_by uuid [ref: > users.id]
+}

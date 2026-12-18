@@ -1,0 +1,466 @@
+//////////////////////////////////////////////////////////////
+// 08 · Assessment: internal exams, IA, eligibility, results, CTEVT exams
+// Blueprint 17, 18, 19 · 01-system-design §7
+//
+// Internal and official records are separate tables (principle 2):
+//   internal  → exams … marks … result_runs
+//   official  → ctevt_registrations, ctevt_exam_forms, ctevt_results
+//////////////////////////////////////////////////////////////
+
+Enum exam_kind {
+  UNIT_TEST
+  MID_TERM
+  FIRST_TERMINAL
+  SECOND_TERMINAL
+  PRE_BOARD
+  PRACTICAL
+  INTERNAL_FINAL [note: 'school-conducted final where CTEVT delegates it']
+  RETAKE [note: 'chance / re-exam of an earlier exam (retake_of_id)']
+}
+
+Enum exam_status {
+  DRAFT
+  SCHEDULED [note: 'routine published, admit cards can print']
+  ONGOING
+  MARKS_ENTRY
+  RESULTS_READY [note: 'all sheets locked, result run previewed']
+  PUBLISHED
+  ARCHIVED
+}
+
+Enum mark_code {
+  AB [note: 'absent']
+  NQ [note: 'not qualified (attendance / IA)']
+  WH [note: 'withheld (fees, malpractice under review)']
+  EX [note: 'exempt']
+  MP [note: 'malpractice']
+}
+
+Enum sheet_status {
+  DRAFT
+  SUBMITTED
+  MODERATED
+  LOCKED
+}
+
+Enum eligibility_verdict {
+  ELIGIBLE
+  NQ_ATTENDANCE
+  NQ_INTERNAL
+  WITHHELD_FEES
+  OVERRIDDEN_ELIGIBLE
+}
+
+Enum result_run_status {
+  PREVIEW
+  PUBLISHED
+  WITHDRAWN
+}
+
+Enum ctevt_candidate_type {
+  REGULAR
+  PARTIAL [note: 'back paper']
+  CHANCE
+}
+
+Enum ctevt_form_status {
+  DRAFT
+  READY [note: 'eligibility and fee checked']
+  SUBMITTED [note: 'sent to CTEVT / ITMS']
+  ACCEPTED
+  REJECTED
+}
+
+//////////////////////////////////////////////////////////////
+// Internal exams
+//////////////////////////////////////////////////////////////
+
+Table exams {
+  id uuid [pk]
+  school_id uuid [not null, ref: > schools.id]
+  title text [not null]
+  kind exam_kind [not null]
+  status exam_status [not null, default: 'DRAFT']
+  ia_source_key text [note: 'IA bucket this exam feeds, e.g. FIRST_TERMINAL; null = not part of IA']
+  retake_of_id uuid [ref: > exams.id]
+  retake_round smallint [not null, default: 0]
+  starts_on date
+  ends_on date
+  requires_eligibility boolean [not null, default: false]
+  symbol_format text [note: 'override of number_formats symbol_<kind>']
+  rules_text jsonb [note: 'printed on admit cards: before / during / malpractice / retotaling window']
+  published_at timestamptz
+  published_by uuid [ref: > users.id]
+  version int [not null, default: 1]
+}
+
+Table exam_batch_periods {
+  school_id uuid [not null, ref: > schools.id]
+  exam_id uuid [not null, ref: > exams.id]
+  batch_period_id uuid [not null, ref: > batch_periods.id]
+  indexes {
+    (exam_id, batch_period_id) [pk]
+  }
+}
+
+Table exam_papers {
+  id uuid [pk]
+  school_id uuid [not null, ref: > schools.id]
+  exam_id uuid [not null, ref: > exams.id]
+  batch_period_id uuid [not null, ref: > batch_periods.id]
+  curriculum_subject_id uuid [not null, ref: > curriculum_subjects.id]
+  component_kind component_kind [not null]
+  full_marks numeric(6,2) [not null, note: 'may differ from the component (e.g. unit test out of 25, scaled in IA)']
+  pass_marks numeric(6,2) [not null]
+  date date
+  start_time time
+  end_time time
+  shared_slot_key text [note: 'electives of one group share a slot']
+  room_ids uuid[]
+  indexes {
+    (exam_id, batch_period_id, curriculum_subject_id, component_kind) [unique]
+  }
+}
+
+Table exam_candidates {
+  id uuid [pk]
+  school_id uuid [not null, ref: > schools.id]
+  exam_id uuid [not null, ref: > exams.id]
+  student_id uuid [not null, ref: > students.user_id]
+  batch_period_id uuid [not null, ref: > batch_periods.id]
+  symbol_no text [note: 'UNIQUE (school_id, symbol_no)']
+  eligibility_entry_ids uuid[] [note: 'subjects found NQ / withheld']
+  admit_card_printed_at timestamptz
+  indexes {
+    (exam_id, student_id) [unique]
+  }
+}
+
+Table mark_sheets {
+  id uuid [pk]
+  school_id uuid [not null, ref: > schools.id]
+  exam_paper_id uuid [not null, ref: > exam_papers.id]
+  section_id uuid [ref: > sections.id]
+  practical_group_id uuid [ref: > practical_groups.id]
+  assigned_to uuid [not null, ref: > users.id, note: 'defaults from teaching_assignments']
+  status sheet_status [not null, default: 'DRAFT']
+  submitted_at timestamptz
+  moderated_by uuid [ref: > users.id]
+  moderated_at timestamptz
+  locked_at timestamptz [note: 'auto: submitted_at + marks_autolock_days (MARKS_AUTOLOCK job)']
+  version int [not null, default: 1]
+  indexes {
+    (exam_paper_id, section_id, practical_group_id) [unique]
+  }
+}
+
+Table marks {
+  id uuid [pk]
+  school_id uuid [not null, ref: > schools.id]
+  exam_paper_id uuid [not null, ref: > exam_papers.id]
+  mark_sheet_id uuid [not null, ref: > mark_sheets.id]
+  student_id uuid [not null, ref: > students.user_id]
+  marks numeric(6,2) [note: 'null with a code; CHECK 0 ≤ marks ≤ paper full_marks']
+  code mark_code
+  remarks text
+  indexes {
+    (exam_paper_id, student_id) [unique]
+  }
+  Note: 'Writable only while the sheet is DRAFT (instructor) or SUBMITTED (moderator). Every change → mark_revisions.'
+}
+
+Table mark_revisions {
+  id bigint [pk, increment]
+  school_id uuid [not null, ref: > schools.id]
+  mark_id uuid [not null, ref: > marks.id]
+  before_marks numeric(6,2)
+  before_code mark_code
+  after_marks numeric(6,2)
+  after_code mark_code
+  reason text
+  changed_by uuid [not null, ref: > users.id]
+  created_at timestamptz [not null]
+  Note: 'Append-only.'
+}
+
+Table mark_unlock_requests {
+  id uuid [pk]
+  school_id uuid [not null, ref: > schools.id]
+  mark_sheet_id uuid [not null, ref: > mark_sheets.id]
+  reason text [not null]
+  requested_by uuid [not null, ref: > users.id]
+  status correction_status [not null, default: 'PENDING']
+  decided_by uuid [ref: > users.id, note: 'principal (exams.marks.unlock)']
+  decided_at timestamptz
+  relock_at timestamptz [note: 'unlocked sheets relock automatically after 48 h']
+}
+
+//////////////////////////////////////////////////////////////
+// Continuous / internal assessment tasks (class tests, assignments, projects, viva)
+//////////////////////////////////////////////////////////////
+
+Table assessment_tasks {
+  id uuid [pk]
+  school_id uuid [not null, ref: > schools.id]
+  teaching_assignment_id uuid [not null, ref: > teaching_assignments.id]
+  kind text [not null, note: 'CLASS_TEST | ASSIGNMENT | PROJECT | VIVA | PRACTICAL_TEST | PRESENTATION']
+  component_kind component_kind [not null, note: 'which internal component it counts toward']
+  ia_source_key text [note: 'null = recorded but not in the IA blend (v1 class tests)']
+  title text [not null]
+  date date [not null]
+  full_marks numeric(6,2) [not null]
+  status text [not null, default: 'DRAFT', note: 'DRAFT | PUBLISHED | LOCKED']
+  homework_id uuid [ref: > homework.id]
+}
+
+Table assessment_task_scores {
+  id uuid [pk]
+  school_id uuid [not null, ref: > schools.id]
+  task_id uuid [not null, ref: > assessment_tasks.id]
+  student_id uuid [not null, ref: > students.user_id]
+  marks numeric(6,2)
+  code mark_code
+  remarks text
+  indexes {
+    (task_id, student_id) [unique]
+  }
+}
+
+Table eca_grades {
+  id uuid [pk]
+  school_id uuid [not null, ref: > schools.id]
+  student_id uuid [not null, ref: > students.user_id]
+  batch_period_id uuid [not null, ref: > batch_periods.id]
+  category text [not null, note: 'SPORTS | DISCIPLINE | CULTURAL | LEADERSHIP | COMMUNITY_SERVICE']
+  grade text [not null, note: 'A+ … D']
+  remarks text
+  indexes {
+    (student_id, batch_period_id, category) [unique]
+  }
+}
+
+//////////////////////////////////////////////////////////////
+// Eligibility (attendance, IA, fees) → NQ
+//////////////////////////////////////////////////////////////
+
+Table eligibility_lists {
+  id uuid [pk]
+  school_id uuid [not null, ref: > schools.id]
+  batch_period_id uuid [not null, ref: > batch_periods.id]
+  exam_id uuid [ref: > exams.id, note: 'internal exam, or null with ctevt_exam_session_id']
+  ctevt_exam_session_id uuid [ref: > ctevt_exam_sessions.id]
+  computed_at timestamptz [not null]
+  status text [not null, default: 'DRAFT', note: 'DRAFT | SIGNED_OFF']
+  signed_off_by uuid [ref: > users.id]
+  signed_off_at timestamptz
+  rules_snapshot jsonb [not null, note: 'thresholds used']
+}
+
+Table eligibility_entries {
+  id uuid [pk]
+  school_id uuid [not null, ref: > schools.id]
+  list_id uuid [not null, ref: > eligibility_lists.id]
+  student_id uuid [not null, ref: > students.user_id]
+  curriculum_subject_id uuid [not null, ref: > curriculum_subjects.id]
+  attendance_pct numeric(5,2)
+  internal_passed boolean
+  fees_clear boolean
+  verdict eligibility_verdict [not null]
+  override_reason text
+  overridden_by uuid [ref: > users.id]
+  indexes {
+    (list_id, student_id, curriculum_subject_id) [unique]
+  }
+}
+
+//////////////////////////////////////////////////////////////
+// Results (computed by packages/grading, stored as published snapshots)
+//////////////////////////////////////////////////////////////
+
+Table result_runs {
+  id uuid [pk]
+  school_id uuid [not null, ref: > schools.id]
+  scope text [not null, note: 'EXAM | PERIOD_INTERNAL (IA ledger for the semester) | PERIOD_FINAL (internal + official)']
+  exam_id uuid [ref: > exams.id]
+  batch_period_id uuid [not null, ref: > batch_periods.id]
+  status result_run_status [not null, default: 'PREVIEW']
+  grading_scheme_snapshot jsonb [not null]
+  inputs_hash bytea [not null, note: 'hash of all marks used; a stale preview cannot be published']
+  engine_version text [not null]
+  computed_at timestamptz [not null]
+  published_at timestamptz
+  published_by uuid [ref: > users.id]
+  withdrawn_reason text
+  Note: 'Partial UNIQUE (scope, exam_id/batch_period_id) WHERE status = PUBLISHED. Republishing withdraws the old run.'
+}
+
+Table result_students {
+  id uuid [pk]
+  school_id uuid [not null, ref: > schools.id]
+  run_id uuid [not null, ref: > result_runs.id]
+  student_id uuid [not null, ref: > students.user_id]
+  total_obtained numeric(8,2)
+  total_full numeric(8,2)
+  percentage numeric(5,2)
+  gpa numeric(4,2)
+  grade text
+  division text
+  rank int
+  outcome text [not null, note: 'PASS | FAIL | NQ | WITHHELD | INCOMPLETE']
+  failed_subjects smallint [not null, default: 0]
+  remarks text
+  indexes {
+    (run_id, student_id) [unique]
+  }
+}
+
+Table result_subjects {
+  id uuid [pk]
+  school_id uuid [not null, ref: > schools.id]
+  result_student_id uuid [not null, ref: > result_students.id]
+  curriculum_subject_id uuid [not null, ref: > curriculum_subjects.id]
+  components jsonb [not null, note: '[{kind, obtained, full, pass, passed, code, grace}]']
+  obtained numeric(6,2)
+  full_marks numeric(6,2)
+  grade text
+  grade_point numeric(3,2)
+  passed boolean [not null]
+  grace_applied numeric(4,2) [not null, default: 0]
+  indexes {
+    (result_student_id, curriculum_subject_id) [unique]
+    (school_id, curriculum_subject_id)
+  }
+  Note: 'Feeds subject-wise analysis, failed-subject tracking and back-paper registration.'
+}
+
+Table retotaling_requests {
+  id uuid [pk]
+  school_id uuid [not null, ref: > schools.id]
+  student_id uuid [not null, ref: > students.user_id]
+  exam_paper_id uuid [not null, ref: > exam_papers.id]
+  requested_on date [not null, note: 'CHECK within exam retotaling window']
+  fee_receipt_id uuid [ref: > fee_receipts.id]
+  status text [not null, default: 'PENDING', note: 'PENDING | NO_CHANGE | CHANGED | REJECTED']
+  before_marks numeric(6,2)
+  after_marks numeric(6,2)
+  decided_by uuid [ref: > users.id]
+  decided_at timestamptz
+}
+
+//////////////////////////////////////////////////////////////
+// CTEVT (official) — recorded, never generated as official
+//////////////////////////////////////////////////////////////
+
+Table ctevt_registrations {
+  id uuid [pk]
+  school_id uuid [not null, ref: > schools.id]
+  student_id uuid [not null, ref: > students.user_id]
+  enrollment_id uuid [not null, ref: > enrollments.id]
+  status text [not null, note: 'PENDING | SUBMITTED | REGISTERED | REJECTED | CANCELLED']
+  registration_no text
+  submitted_on date
+  registered_on date
+  fee_amount numeric(14,2)
+  voucher_no text
+  voucher_file_id uuid [ref: > files.id]
+  card_file_id uuid [ref: > files.id, note: 'registration card archive']
+  remarks text
+  indexes {
+    (school_id, status)
+    (school_id, registration_no) [unique, note: 'WHERE registration_no IS NOT NULL']
+  }
+  Note: 'On REGISTERED, students.ctevt_registration_no is set in the same transaction.'
+}
+
+Table ctevt_exam_sessions {
+  id uuid [pk]
+  school_id uuid [not null, ref: > schools.id]
+  label text [not null, note: 'e.g. "2083 Chaitra — regular & partial"']
+  notice_ref text
+  notice_file_id uuid [ref: > files.id]
+  form_opens_on date
+  form_deadline date
+  late_deadline date
+  exams_from date
+  exams_to date
+  fee_rules jsonb [note: 'regular / partial per subject / late fee']
+  Note: 'Deadlines appear on dashboards and in REMINDERS.'
+}
+
+Table ctevt_exam_forms {
+  id uuid [pk]
+  school_id uuid [not null, ref: > schools.id]
+  session_id uuid [not null, ref: > ctevt_exam_sessions.id]
+  student_id uuid [not null, ref: > students.user_id]
+  student_period_record_id uuid [not null, ref: > student_period_records.id]
+  candidate_type ctevt_candidate_type [not null]
+  status ctevt_form_status [not null, default: 'DRAFT']
+  eligibility_list_id uuid [ref: > eligibility_lists.id]
+  fee_amount numeric(14,2)
+  voucher_no text
+  voucher_file_id uuid [ref: > files.id]
+  submitted_on date
+  itms_ref text [note: 'reference shown by ITMS after manual entry']
+  official_symbol_no text
+  exam_centre text
+  admit_card_file_id uuid [ref: > files.id, note: 'official admit card archive']
+  rejection_reason text
+  indexes {
+    (session_id, student_id) [unique]
+    (school_id, session_id, status)
+  }
+}
+
+Table ctevt_exam_form_subjects {
+  school_id uuid [not null, ref: > schools.id]
+  form_id uuid [not null, ref: > ctevt_exam_forms.id]
+  curriculum_subject_id uuid [not null, ref: > curriculum_subjects.id]
+  attempt_no smallint [not null, default: 1]
+  indexes {
+    (form_id, curriculum_subject_id) [pk]
+  }
+}
+
+Table ctevt_results {
+  id uuid [pk]
+  school_id uuid [not null, ref: > schools.id]
+  student_id uuid [not null, ref: > students.user_id]
+  session_id uuid [not null, ref: > ctevt_exam_sessions.id]
+  curriculum_subject_id uuid [not null, ref: > curriculum_subjects.id]
+  components jsonb [not null, note: '[{kind, obtained, full, pass}] as printed by CTEVT']
+  total numeric(6,2)
+  grade text
+  passed boolean [not null]
+  source text [not null, note: 'IMPORT | MANUAL']
+  import_batch_id uuid [ref: > import_batches.id]
+  file_id uuid [ref: > files.id, note: 'official ledger / marksheet scan']
+  verified_by uuid [ref: > users.id]
+  verified_at timestamptz
+  indexes {
+    (student_id, session_id, curriculum_subject_id) [unique]
+  }
+  Note: 'Passing here sets subject_registrations.cleared_at for back papers.'
+}
+
+Table external_examiners {
+  id uuid [pk]
+  school_id uuid [not null, ref: > schools.id]
+  name text [not null]
+  organisation text
+  phone text
+  email text
+  expertise text
+  is_active boolean [not null, default: true]
+}
+
+Table external_examiner_assignments {
+  id uuid [pk]
+  school_id uuid [not null, ref: > schools.id]
+  examiner_id uuid [not null, ref: > external_examiners.id]
+  exam_paper_id uuid [ref: > exam_papers.id]
+  ctevt_session_id uuid [ref: > ctevt_exam_sessions.id]
+  curriculum_subject_id uuid [ref: > curriculum_subjects.id]
+  date date
+  remuneration numeric(14,2)
+  notes text
+}

@@ -1,0 +1,169 @@
+//////////////////////////////////////////////////////////////
+// 03 · Identity and access
+// 01-system-design §2.2, §4
+//////////////////////////////////////////////////////////////
+
+Enum user_kind {
+  STAFF
+  STUDENT
+  GUARDIAN
+  EXTERNAL [note: '[R2] industry supervisor, external examiner with login']
+}
+
+Enum user_status {
+  INVITED [note: 'created, no password yet']
+  ACTIVE
+  LOCKED [note: 'too many failures, auto-unlocks']
+  DISABLED
+}
+
+Enum permission_scope {
+  SCHOOL
+  DEPARTMENT
+  ASSIGNED
+  OWN
+}
+
+Enum otp_purpose {
+  PASSWORD_RESET
+  PHONE_VERIFY
+  LOGIN_2FA_SMS [note: 'fallback when TOTP device lost — off by default']
+}
+
+Table users {
+  id uuid [pk]
+  school_id uuid [not null, ref: > schools.id]
+  kind user_kind [not null]
+  status user_status [not null, default: 'INVITED']
+  name_en text [not null]
+  name_ne text
+  username text [note: 'UNIQUE (school_id, lower(username)) WHERE username IS NOT NULL']
+  phone text [note: 'E.164 +977…; UNIQUE (school_id, phone) WHERE phone IS NOT NULL']
+  email text [note: 'UNIQUE (school_id, lower(email)) WHERE email IS NOT NULL']
+  password_hash text [note: 'argon2id; v1 bcrypt hashes kept and rehashed at next login']
+  password_changed_at timestamptz
+  must_change_password boolean [not null, default: false]
+  totp_secret_enc bytea
+  totp_enabled_at timestamptz
+  failed_logins smallint [not null, default: 0]
+  locked_until timestamptz
+  language language [note: 'null = school default']
+  calendar_display calendar_display [note: 'null = school default']
+  nepali_digits boolean [not null, default: false]
+  photo_file_id uuid [ref: > files.id]
+  last_login_at timestamptz
+  disabled_reason text
+  version int [not null, default: 1]
+  Note: '''
+  One login identity per person per school. A staff member who is also a guardian has ONE user with both a
+  staff_profiles row and a guardians row (kind = STAFF). Phone is unique per school: siblings' guardian is one user.
+  Login identifier = username | phone | email.
+  '''
+}
+
+Table sessions {
+  id uuid [pk]
+  school_id uuid [not null, ref: > schools.id]
+  user_id uuid [not null, ref: > users.id]
+  token_hash bytea [not null, unique]
+  client text [not null, note: 'WEB | PWA']
+  expires_at timestamptz [not null]
+  idle_expires_at timestamptz [not null]
+  support_session_id uuid [ref: > support_sessions.id]
+  ip inet
+  user_agent text
+  created_at timestamptz [not null]
+  last_seen_at timestamptz [not null]
+  revoked_at timestamptz
+  indexes {
+    (school_id, user_id)
+  }
+}
+
+Table login_attempts {
+  id bigint [pk, increment]
+  school_id uuid [ref: > schools.id]
+  identifier_hash bytea [not null, note: 'sha256(lower(identifier)) — no plaintext PII']
+  user_id uuid [ref: > users.id]
+  ip inet [not null]
+  success boolean [not null]
+  reason text
+  created_at timestamptz [not null]
+  indexes {
+    (identifier_hash, created_at)
+    (ip, created_at)
+  }
+  Note: 'Feeds rate limiting and the login history report. Purged after 180 days.'
+}
+
+Table one_time_codes {
+  id uuid [pk]
+  school_id uuid [not null, ref: > schools.id]
+  user_id uuid [not null, ref: > users.id]
+  purpose otp_purpose [not null]
+  channel text [not null, note: 'SMS | EMAIL | LINK']
+  code_hash bytea [not null]
+  attempts smallint [not null, default: 0]
+  expires_at timestamptz [not null]
+  used_at timestamptz
+  created_at timestamptz [not null]
+  Note: 'Replaces v1 PasswordResetToken. Codes: 6 digits, 10 min, 5 attempts; links: 32 bytes, 30 min.'
+}
+
+Table roles {
+  id uuid [pk]
+  school_id uuid [not null, ref: > schools.id]
+  preset_key text [note: 'school_admin | principal | academic_coordinator | hod | instructor | exam_officer | accountant | storekeeper | librarian | ojt_coordinator | student | guardian; null = custom role']
+  name_en text [not null]
+  name_ne text
+  is_locked boolean [not null, default: false, note: 'school_admin: cannot lose settings/roles permissions (lock-out guard)']
+  is_active boolean [not null, default: true]
+  indexes {
+    (school_id, preset_key) [unique, note: 'WHERE preset_key IS NOT NULL']
+    (school_id, name_en) [unique]
+  }
+}
+
+Table role_permissions {
+  school_id uuid [not null, ref: > schools.id]
+  role_id uuid [not null, ref: > roles.id]
+  permission_key text [not null, note: 'catalogue in lib/shared/permissions.ts, e.g. exams.marks.enter']
+  scope permission_scope [not null]
+  indexes {
+    (role_id, permission_key) [pk]
+  }
+}
+
+Table user_roles {
+  school_id uuid [not null, ref: > schools.id]
+  user_id uuid [not null, ref: > users.id]
+  role_id uuid [not null, ref: > roles.id]
+  granted_by uuid [ref: > users.id]
+  granted_at timestamptz [not null]
+  indexes {
+    (user_id, role_id) [pk]
+  }
+  Note: 'Changing a user\'s roles revokes their sessions in the same transaction.'
+}
+
+Table push_subscriptions {
+  id uuid [pk]
+  school_id uuid [not null, ref: > schools.id]
+  user_id uuid [not null, ref: > users.id]
+  endpoint text [not null, unique]
+  p256dh text [not null]
+  auth text [not null]
+  user_agent text
+  created_at timestamptz [not null]
+  last_used_at timestamptz
+}
+
+Table user_notification_prefs {
+  user_id uuid [not null, ref: > users.id]
+  template_key text [not null]
+  channels notification_channel[] [not null]
+  indexes {
+    (user_id, template_key) [pk]
+  }
+  Note: 'Missing row = template default. OTPs ignore preferences (always SMS/email).'
+}

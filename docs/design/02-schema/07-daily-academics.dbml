@@ -1,0 +1,396 @@
+//////////////////////////////////////////////////////////////
+// 07 · Timetable, attendance, teaching
+// Blueprint 09, 10, 11 · 01-system-design §11
+//////////////////////////////////////////////////////////////
+
+Enum class_kind {
+  THEORY
+  TUTORIAL
+  PRACTICAL
+}
+
+Enum attendance_status {
+  PRESENT
+  ABSENT
+  LATE
+  LEAVE [note: 'approved leave — excluded from denominator by default']
+  EXCUSED [note: 'school-approved duty (sports, OJT visit) — counted as present']
+}
+
+Enum attendance_source {
+  MANUAL
+  BIOMETRIC
+  IMPORT
+  CORRECTION
+}
+
+Enum session_status {
+  SCHEDULED
+  TAKEN
+  CANCELLED [note: 'holiday or cancelled class — not in denominator']
+}
+
+Enum correction_status {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+Enum plan_status {
+  DRAFT
+  SUBMITTED
+  APPROVED
+  RETURNED
+}
+
+//////////////////////////////////////////////////////////////
+// Who teaches what
+//////////////////////////////////////////////////////////////
+
+Table teaching_assignments {
+  id uuid [pk]
+  school_id uuid [not null, ref: > schools.id]
+  batch_period_id uuid [not null, ref: > batch_periods.id]
+  curriculum_subject_id uuid [not null, ref: > curriculum_subjects.id]
+  class_kind class_kind [not null]
+  section_id uuid [ref: > sections.id, note: 'null = whole batch']
+  practical_group_id uuid [ref: > practical_groups.id]
+  instructor_id uuid [not null, ref: > users.id]
+  is_lead boolean [not null, default: true]
+  from_date date
+  to_date date
+  indexes {
+    (school_id, instructor_id)
+    (batch_period_id, curriculum_subject_id)
+  }
+  Note: '''
+  The single source of ASSIGNED scope for instructors: attendance, lesson plans, marks entry,
+  practical verification all check this table. Workload report = SUM of routine hours per instructor.
+  '''
+}
+
+//////////////////////////////////////////////////////////////
+// Routine
+//////////////////////////////////////////////////////////////
+
+Table bell_schedules {
+  id uuid [pk]
+  school_id uuid [not null, ref: > schools.id]
+  name text [not null, note: 'e.g. "Morning shift", "Day shift"']
+  slots jsonb [not null, note: '[{order, label, start:"06:30", end:"07:15", is_break}]']
+  is_active boolean [not null, default: true]
+}
+
+Table routines {
+  id uuid [pk]
+  school_id uuid [not null, ref: > schools.id]
+  batch_period_id uuid [not null, ref: > batch_periods.id]
+  section_id uuid [ref: > sections.id]
+  bell_schedule_id uuid [not null, ref: > bell_schedules.id]
+  effective_from date [not null]
+  effective_to date
+  status text [not null, default: 'DRAFT', note: 'DRAFT | PUBLISHED']
+  published_at timestamptz
+  version int [not null, default: 1]
+  Note: 'A new effective_from creates a new routine; history kept for attendance and workload.'
+}
+
+Table routine_entries {
+  id uuid [pk]
+  school_id uuid [not null, ref: > schools.id]
+  routine_id uuid [not null, ref: > routines.id]
+  day day_of_week [not null]
+  slot_order smallint [not null, note: 'consecutive slots for a long practical = one entry with slot_span']
+  slot_span smallint [not null, default: 1]
+  curriculum_subject_id uuid [not null, ref: > curriculum_subjects.id]
+  class_kind class_kind [not null]
+  practical_group_id uuid [ref: > practical_groups.id]
+  room_id uuid [ref: > rooms.id]
+  indexes {
+    (routine_id, day, slot_order, practical_group_id) [unique]
+  }
+  Note: '''
+  Conflict checks (service, on publish): an instructor or a room cannot be in two entries whose
+  (day, time range) overlap across all PUBLISHED routines in force.
+  '''
+}
+
+Table routine_entry_instructors {
+  school_id uuid [not null, ref: > schools.id]
+  routine_entry_id uuid [not null, ref: > routine_entries.id]
+  instructor_id uuid [not null, ref: > users.id]
+  indexes {
+    (routine_entry_id, instructor_id) [pk]
+  }
+}
+
+Table class_substitutions {
+  id uuid [pk]
+  school_id uuid [not null, ref: > schools.id]
+  routine_entry_id uuid [ref: > routine_entries.id]
+  date date [not null]
+  kind text [not null, note: 'SUBSTITUTE | MAKEUP | CANCELLED']
+  substitute_id uuid [ref: > users.id]
+  start_time time
+  end_time time
+  room_id uuid [ref: > rooms.id]
+  reason text
+  Note: '[R2] substitutes and makeup classes; CANCELLED usable in R1.'
+}
+
+//////////////////////////////////////////////////////////////
+// Student attendance
+//////////////////////////////////////////////////////////////
+
+Table attendance_sessions {
+  id uuid [pk]
+  school_id uuid [not null, ref: > schools.id]
+  batch_period_id uuid [not null, ref: > batch_periods.id]
+  date date [not null]
+  is_daily boolean [not null, note: 'true = school-day register (attendance_mode DAILY); false = one class meeting']
+  curriculum_subject_id uuid [ref: > curriculum_subjects.id, note: 'null when is_daily']
+  class_kind class_kind
+  section_id uuid [ref: > sections.id]
+  practical_group_id uuid [ref: > practical_groups.id]
+  routine_entry_id uuid [ref: > routine_entries.id, note: 'null for ad-hoc / makeup class']
+  start_time time
+  hours numeric(4,2) [note: 'counted toward subject hours (planned vs taught)']
+  status session_status [not null, default: 'SCHEDULED']
+  taken_by uuid [ref: > users.id]
+  taken_at timestamptz
+  client_ref uuid [note: 'offline PWA: id generated on device; UNIQUE (school_id, client_ref)']
+  indexes {
+    (school_id, batch_period_id, date)
+    (school_id, curriculum_subject_id, date)
+  }
+  Note: 'UNIQUE (batch_period_id, date, coalesce(subject), coalesce(section), coalesce(group), coalesce(start_time)).'
+}
+
+Table attendance_marks {
+  id bigint [pk, increment]
+  school_id uuid [not null, ref: > schools.id]
+  session_id uuid [not null, ref: > attendance_sessions.id]
+  student_id uuid [not null, ref: > students.user_id]
+  status attendance_status [not null]
+  source attendance_source [not null, default: 'MANUAL']
+  minutes_late smallint
+  note text
+  indexes {
+    (session_id, student_id) [unique]
+    (school_id, student_id)
+  }
+  Note: 'Changes after the session is TAKEN go through attendance_corrections (or admin override, logged).'
+}
+
+Table attendance_corrections {
+  id uuid [pk]
+  school_id uuid [not null, ref: > schools.id]
+  mark_id bigint [not null, ref: > attendance_marks.id]
+  from_status attendance_status [not null]
+  to_status attendance_status [not null]
+  reason text [not null]
+  status correction_status [not null, default: 'PENDING']
+  requested_by uuid [not null, ref: > users.id]
+  decided_by uuid [ref: > users.id]
+  decided_at timestamptz
+}
+
+Table attendance_summaries {
+  school_id uuid [not null, ref: > schools.id]
+  student_id uuid [not null, ref: > students.user_id]
+  batch_period_id uuid [not null, ref: > batch_periods.id]
+  curriculum_subject_id uuid [not null, ref: > curriculum_subjects.id, note: 'zero uuid = daily register']
+  class_kind class_kind [note: 'null = all kinds']
+  sessions_held int [not null]
+  sessions_present int [not null]
+  percentage numeric(5,2) [not null]
+  refreshed_at timestamptz [not null]
+  indexes {
+    (student_id, batch_period_id, curriculum_subject_id, class_kind) [pk]
+  }
+  Note: 'Derived cache, rebuilt per session write in the same transaction. Read by eligibility, dashboards, warnings.'
+}
+
+//////////////////////////////////////////////////////////////
+// Staff attendance and biometric devices (ported from v1, same agent contract)
+//////////////////////////////////////////////////////////////
+
+Table staff_attendance {
+  id uuid [pk]
+  school_id uuid [not null, ref: > schools.id]
+  user_id uuid [not null, ref: > users.id]
+  date date [not null]
+  status attendance_status [not null]
+  source attendance_source [not null]
+  check_in timestamptz
+  check_out timestamptz
+  marked_by uuid [ref: > users.id]
+  note text
+  indexes {
+    (school_id, user_id, date) [unique]
+    (school_id, date)
+  }
+  Note: 'Same reconciliation rules as v1 (reconciliation.ts): biometric-only days are synthesised on read.'
+}
+
+Table attendance_devices {
+  id uuid [pk]
+  school_id uuid [not null, ref: > schools.id]
+  serial text [not null, note: 'UNIQUE (school_id, serial)']
+  name text
+  scope text [not null, default: 'ALL', note: 'STAFF | STUDENTS | ALL']
+  secret_hash text [note: 'per-device secret; falls back to school secret for the v1 agent']
+  last_seen_at timestamptz
+  is_active boolean [not null, default: true]
+}
+
+Table device_secrets {
+  school_id uuid [pk, ref: - schools.id]
+  secret_hash text [not null, note: 'v1-compatible school-level secret (bcrypt, as issued today)']
+  set_at timestamptz [not null]
+}
+
+Table biometric_punches {
+  id bigint [pk, increment]
+  school_id uuid [not null, ref: > schools.id]
+  biometric_id text [not null]
+  user_id uuid [ref: > users.id, note: 'null until linked']
+  device_serial text
+  punched_at timestamptz [not null]
+  device_time timestamptz
+  clock_skew_ms int
+  device_log_index int
+  punch_state text
+  verify_type smallint
+  created_at timestamptz [not null]
+  indexes {
+    (school_id, biometric_id, punched_at) [unique]
+    (school_id, user_id, punched_at)
+  }
+  Note: 'v1 AttendanceLog. Ingest: POST /api/attendance/sync (unchanged payload).'
+}
+
+Table biometric_device_users {
+  id uuid [pk]
+  school_id uuid [not null, ref: > schools.id]
+  device_serial text [not null]
+  device_user_id text [not null]
+  name text
+  card_number text
+  is_device_admin boolean [not null, default: false]
+  last_seen_at timestamptz [not null]
+  indexes {
+    (school_id, device_serial, device_user_id) [unique]
+  }
+}
+
+//////////////////////////////////////////////////////////////
+// Teaching: lesson plans, logbook, materials, homework
+//////////////////////////////////////////////////////////////
+
+Table lesson_plans {
+  id uuid [pk]
+  school_id uuid [not null, ref: > schools.id]
+  teaching_assignment_id uuid [not null, ref: > teaching_assignments.id]
+  status plan_status [not null, default: 'DRAFT']
+  reviewed_by uuid [ref: > users.id]
+  reviewed_at timestamptz
+  review_note text
+  version int [not null, default: 1]
+  indexes {
+    (teaching_assignment_id) [unique]
+  }
+  Note: 'Semester teaching plan for one assignment (blueprint 11).'
+}
+
+Table lesson_plan_items {
+  id uuid [pk]
+  school_id uuid [not null, ref: > schools.id]
+  lesson_plan_id uuid [not null, ref: > lesson_plans.id]
+  topic_id uuid [ref: > curriculum_topics.id]
+  title text [not null, note: 'topic title or free text (demonstration, revision)']
+  planned_week smallint [not null]
+  planned_hours numeric(5,2) [not null]
+  method text
+  materials text
+  objectives text
+  sort_order smallint [not null]
+}
+
+Table logbook_entries {
+  id uuid [pk]
+  school_id uuid [not null, ref: > schools.id]
+  instructor_id uuid [not null, ref: > users.id]
+  attendance_session_id uuid [ref: > attendance_sessions.id, note: 'the class this entry records']
+  teaching_assignment_id uuid [not null, ref: > teaching_assignments.id]
+  date date [not null]
+  start_time time [not null]
+  end_time time [not null]
+  hours numeric(4,2) [not null]
+  topic_ids uuid[] [not null, note: 'curriculum_topics covered']
+  methodology text
+  media text
+  description text
+  homework_given text
+  room_id uuid [ref: > rooms.id]
+  status text [not null, default: 'SUBMITTED', note: 'SUBMITTED | REVIEWED | RETURNED']
+  is_late boolean [not null, default: false]
+  reviewed_by uuid [ref: > users.id]
+  reviewed_at timestamptz
+  indexes {
+    (school_id, instructor_id, date)
+    (school_id, teaching_assignment_id, date)
+  }
+  Note: 'Planned vs completed hours = lesson_plan_items vs SUM(logbook hours per topic). Ported v1 Logbook.'
+}
+
+Table learning_materials {
+  id uuid [pk]
+  school_id uuid [not null, ref: > schools.id]
+  teaching_assignment_id uuid [ref: > teaching_assignments.id]
+  batch_period_id uuid [not null, ref: > batch_periods.id]
+  curriculum_subject_id uuid [not null, ref: > curriculum_subjects.id]
+  topic_id uuid [ref: > curriculum_topics.id]
+  title text [not null]
+  description text
+  link_url text
+  file_ids uuid[] [not null, default: '{}']
+  posted_by uuid [not null, ref: > users.id]
+  created_at timestamptz [not null]
+  Note: 'v1 ClassNote.'
+}
+
+Table homework {
+  id uuid [pk]
+  school_id uuid [not null, ref: > schools.id]
+  teaching_assignment_id uuid [not null, ref: > teaching_assignments.id]
+  title text [not null]
+  description text
+  assigned_on date [not null]
+  due_on date
+  file_ids uuid[] [not null, default: '{}']
+  accepts_submissions boolean [not null, default: false, note: '[R2] LMS submissions']
+  max_marks numeric(6,2)
+  counts_as_ia boolean [not null, default: false, note: 'feeds the internal-assessment ledger as ASSIGNMENT']
+  posted_by uuid [not null, ref: > users.id]
+  indexes {
+    (school_id, teaching_assignment_id, assigned_on)
+  }
+}
+
+Table homework_submissions {
+  id uuid [pk]
+  school_id uuid [not null, ref: > schools.id]
+  homework_id uuid [not null, ref: > homework.id]
+  student_id uuid [not null, ref: > students.user_id]
+  submitted_at timestamptz [not null]
+  file_ids uuid[] [not null]
+  text text
+  marks numeric(6,2)
+  feedback text
+  graded_by uuid [ref: > users.id]
+  indexes {
+    (homework_id, student_id) [unique]
+  }
+  Note: '[R2]'
+}

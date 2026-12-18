@@ -1,0 +1,271 @@
+//////////////////////////////////////////////////////////////
+// 02 · Core (school-owned cross-cutting tables)
+// 01-system-design §10, §13, §14, §18
+//////////////////////////////////////////////////////////////
+
+Enum job_status {
+  QUEUED
+  RUNNING
+  DONE
+  FAILED
+  CANCELLED
+}
+
+Enum notification_channel {
+  SMS
+  PUSH
+  EMAIL
+  IN_APP
+}
+
+Enum notification_status {
+  QUEUED
+  SENT
+  DELIVERED
+  FAILED
+  SKIPPED [note: 'no contact, opted out, allowance exhausted']
+}
+
+Enum import_status {
+  VALIDATING
+  PREVIEW
+  COMMITTING
+  DONE
+  FAILED
+  CANCELLED
+}
+
+Table school_settings {
+  school_id uuid [pk, ref: - schools.id]
+  // academics
+  default_attendance_threshold numeric(5,2) [not null, default: 75, note: 'used when a curriculum sets none']
+  attendance_mode text [not null, default: 'PERIOD', note: 'DAILY | PERIOD — how student attendance is taken']
+  marks_autolock_days smallint [not null, default: 7]
+  retotaling_window_days smallint [not null, default: 7]
+  eligibility_requires_fee_clearance boolean [not null, default: false]
+  week_off day_of_week[] [not null, default: '{SAT}']
+  // guardians
+  guardian_policy text [not null, default: 'CONSENT', note: 'FULL | CONSENT | FEES_ONLY (§4.5)']
+  // security
+  totp_required_roles text[] [not null, default: '{school_admin,principal,accountant}']
+  // finance
+  fee_due_days smallint [not null, default: 15]
+  // print
+  receipt_footer text
+  print_header jsonb [note: 'letterhead layout options']
+  // notifications
+  sms_sender_name text
+  notify_absence boolean [not null, default: false]
+  notify_fee_due boolean [not null, default: true]
+  updated_at timestamptz [not null]
+  updated_by uuid
+  Note: 'One row per school. Typed columns, not a key/value bag, so every setting is validated and discoverable.'
+}
+
+Table files {
+  id uuid [pk]
+  school_id uuid [not null, ref: > schools.id]
+  object_key text [not null, unique, note: 'schools/{school_id}/{yyyy}/{sha256}.{ext}']
+  sha256 bytea [not null]
+  mime text [not null]
+  size_bytes int [not null, note: 'CHECK ≤ 10 MB']
+  original_name text [not null]
+  owner_entity text [not null, note: 'e.g. student, ojt_log, receipt, institution_document']
+  owner_id uuid [not null]
+  purpose text [note: 'photo | signature | evidence | attachment | logo | generated']
+  variants jsonb [note: 'resized image keys']
+  uploaded_by uuid [ref: > users.id]
+  created_at timestamptz [not null]
+  deleted_at timestamptz [note: 'soft delete; object removed by a job after 30 days']
+  indexes {
+    (school_id, owner_entity, owner_id)
+    (school_id, sha256)
+  }
+  Note: 'Bytes live in R2 (D11). Download = permission check on owner entity → signed URL (5 min).'
+}
+
+Table activity_log {
+  id bigint [pk, increment]
+  school_id uuid [not null, ref: > schools.id]
+  actor_user_id uuid [ref: > users.id]
+  actor_platform_user_id uuid [ref: > platform_users.id, note: 'set during a support session']
+  support_session_id uuid [ref: > support_sessions.id]
+  action text [not null, note: 'module.verb, e.g. fees.receipt.void, exams.marks.unlock']
+  entity text
+  entity_id text
+  before jsonb
+  after jsonb
+  reason text
+  ip inet
+  created_at timestamptz [not null]
+  indexes {
+    (school_id, created_at)
+    (school_id, entity, entity_id)
+    (school_id, actor_user_id, created_at)
+  }
+  Note: 'Append-only (trigger rejects UPDATE/DELETE). Replaces v1 ExamAuditLog, AttendanceAuditLog and LoginEvent.'
+}
+
+Table idempotency_keys {
+  school_id uuid [not null, ref: > schools.id]
+  user_id uuid [not null, ref: > users.id]
+  key text [not null]
+  request_hash bytea [not null]
+  response_status smallint
+  response_body jsonb
+  created_at timestamptz [not null]
+  indexes {
+    (school_id, user_id, key) [pk]
+  }
+  Note: 'Kept 24 h. Required on every money POST.'
+}
+
+Table number_sequences {
+  school_id uuid [not null, ref: > schools.id]
+  key text [not null, note: 'resolved prefix, e.g. RCT-2083/84, JV-2083/84, SYM-DCE-2081, CERT-CHAR-2083']
+  last_number int [not null]
+  indexes {
+    (school_id, key) [pk]
+  }
+  Note: 'Gap-free counters: UPDATE … RETURNING inside the caller\'s transaction. Replaces v1 VoucherSequence + SymbolSequence.'
+}
+
+Table number_formats {
+  school_id uuid [not null, ref: > schools.id]
+  kind text [not null, note: 'receipt | credit_note | refund | voucher_JV | voucher_RV | voucher_PV | admission | symbol_<exam type> | certificate_<kind> | roll']
+  template text [not null, note: 'tokens: {FY} {BSYY} {PROG} {INTAKE} {BATCH} {SEC} {TYPE} {SEQ:n}']
+  indexes {
+    (school_id, kind) [pk]
+  }
+}
+
+Table jobs {
+  id uuid [pk]
+  school_id uuid [ref: > schools.id, note: 'null only for platform jobs (renewal reminders, backups)']
+  type text [not null, note: 'BILLING_RUN | SMS_SEND | PUSH_SEND | EMAIL_SEND | IMPORT | EXPORT | REMINDERS | MARKS_AUTOLOCK | BACKUP_EXPORT | MIGRATE_V1']
+  status job_status [not null, default: 'QUEUED']
+  payload jsonb [not null]
+  progress jsonb [note: '{done, total, message}']
+  result jsonb
+  error text
+  dedupe_key text [note: 'partial UNIQUE (type, dedupe_key) WHERE status IN (QUEUED, RUNNING)']
+  run_after timestamptz [not null]
+  attempts smallint [not null, default: 0]
+  max_attempts smallint [not null, default: 5]
+  lease_expires_at timestamptz
+  started_at timestamptz
+  finished_at timestamptz
+  requested_by uuid [ref: > users.id]
+  created_at timestamptz [not null]
+  indexes {
+    (status, run_after)
+    (school_id, type, created_at)
+  }
+  Note: 'Claimed by the worker with FOR UPDATE SKIP LOCKED; handler runs in runWithSchool(school_id).'
+}
+
+Table notification_templates {
+  id uuid [pk]
+  school_id uuid [ref: > schools.id, note: 'null = platform default']
+  key text [not null, note: 'absence | low_attendance | fee_due | receipt | exam_routine | result_published | notice | otp | …']
+  channel notification_channel [not null]
+  language language [not null]
+  body text [not null, note: 'placeholders {{student.name}} …; SMS length checked']
+  is_active boolean [not null, default: true]
+  indexes {
+    (school_id, key, channel, language) [unique]
+  }
+}
+
+Table notifications {
+  id bigint [pk, increment]
+  school_id uuid [not null, ref: > schools.id]
+  recipient_user_id uuid [ref: > users.id]
+  recipient_address text [note: 'phone / email / push endpoint snapshot']
+  channel notification_channel [not null]
+  template_key text [not null]
+  language language [not null]
+  payload jsonb [not null]
+  rendered text
+  status notification_status [not null, default: 'QUEUED']
+  send_at timestamptz [not null]
+  provider_ref text
+  segments smallint [note: 'SMS parts counted against plan allowance']
+  error text
+  source_entity text
+  source_id uuid
+  created_at timestamptz [not null]
+  sent_at timestamptz
+  indexes {
+    (school_id, created_at)
+    (status, send_at)
+    (school_id, recipient_user_id, created_at)
+  }
+  Note: 'Outbox. In-app notifications are rows with channel IN_APP and read_at in notification_reads.'
+}
+
+Table notification_reads {
+  notification_id bigint [pk, ref: > notifications.id]
+  read_at timestamptz [not null]
+}
+
+Table import_batches {
+  id uuid [pk]
+  school_id uuid [not null, ref: > schools.id]
+  kind text [not null, note: 'students | staff | guardians | subjects | marks | opening_balances | books | …']
+  status import_status [not null]
+  file_id uuid [not null, ref: > files.id]
+  content_hash bytea [not null, note: 'UNIQUE (school_id, kind, content_hash) WHERE status = DONE — blocks re-importing the same file']
+  options jsonb
+  total_rows int
+  valid_rows int
+  committed_rows int
+  job_id uuid [ref: > jobs.id]
+  created_by uuid [not null, ref: > users.id]
+  created_at timestamptz [not null]
+}
+
+Table import_rows {
+  id bigint [pk, increment]
+  school_id uuid [not null, ref: > schools.id]
+  batch_id uuid [not null, ref: > import_batches.id]
+  row_number int [not null]
+  data jsonb [not null, note: 'parsed row; purged 30 days after DONE (PII)']
+  errors jsonb
+  result_entity_id uuid
+  indexes {
+    (batch_id, row_number) [unique]
+  }
+}
+
+Table print_preferences {
+  school_id uuid [not null, ref: > schools.id]
+  doc_kind text [not null, note: 'fee_bill | receipt | class_routine | exam_routine | admit_card | report_card | marks_ledger | certificate_* | id_card …']
+  variant text [not null, default: 'modern']
+  paper_size text [not null, default: 'A4']
+  options jsonb [not null, default: '{}']
+  indexes {
+    (school_id, doc_kind) [pk]
+  }
+}
+
+Table user_changelog_reads {
+  user_id uuid [not null, ref: > users.id]
+  changelog_id uuid [not null, ref: > platform_changelog.id]
+  read_at timestamptz [not null]
+  indexes {
+    (user_id, changelog_id) [pk]
+  }
+}
+
+Table setup_checklists {
+  school_id uuid [not null, ref: > schools.id]
+  module_key text [not null, note: '"school" for the onboarding wizard']
+  step_key text [not null]
+  completed_at timestamptz
+  completed_by uuid [ref: > users.id]
+  indexes {
+    (school_id, module_key, step_key) [pk]
+  }
+  Note: 'Step definitions live in code; this records progress (§12).'
+}

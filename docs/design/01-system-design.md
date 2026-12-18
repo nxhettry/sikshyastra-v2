@@ -3,7 +3,7 @@
 > Status: **Draft v1 for review** · 2026-12-18 (Poush 2083)
 > Domain: `APP_DOMAIN` = **sikshyastra.com** (schools at `<slug>.sikshyastra.com`).
 > Scope and product decisions: [`00-feature-scope.md`](./00-feature-scope.md) (D1–D8). Infrastructure decisions are in §16 (D9–D12).
-> Companion files (to be written): `02-schema.dbml` · `02-er-diagram.md` · `03-ui-screens-and-prompts.md`
+> Companion files: [`02-schema/`](./02-schema/) (DBML per area) · [`02-er-diagram.md`](./02-er-diagram.md) · `03-ui-screens-and-prompts.md` (next)
 > Diagrams are Mermaid: they render on GitHub, in VS Code (Markdown Preview Mermaid Support) and at https://mermaid.live.
 
 ---
