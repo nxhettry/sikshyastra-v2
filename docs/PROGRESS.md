@@ -31,9 +31,9 @@ Definition of done for every section:
 
 | # | Section | Needs | Status | Done on | Commit |
 |---|---|---|---|---|---|
-| 1.1 | Repo scaffold: remove v1 tree from `v2`, Next.js 16 app at root, npm workspaces (`packages/*`), TypeScript strict, ESLint, Vitest, folder layout from system design §3.1, `AGENTS.md` | | `[x]` | 2026-12-18 | |
-| 1.2 | UI kit: Mantine theme (navy `#02367b` scale, Geist, radii, status badge palette), Tabler icons, base layout components (page header, data table, filter bar, drawer, empty state, stat tile), print-safe CSS | S 00 | `[ ]` | | |
-| 1.3 | `@sikshyastra/bs-calendar` ported from restrofuel-audit (BS table verified identical) + academic session / FY helpers + BS date and range pickers | | `[ ]` | | |
+| 1.1 | Repo scaffold: remove v1 tree from `v2`, Next.js 16 app at root, npm workspaces (`packages/*`), TypeScript strict, ESLint, Vitest, folder layout from system design §3.1, `AGENTS.md` | | `[x]` | 2026-12-18 | `1c28b7b` |
+| 1.2 | UI kit: Mantine theme (navy `#02367b` scale, Geist, radii, status badge palette), Tabler icons, base layout components (page header, data table, filter bar, drawer, empty state, stat tile), print-safe CSS, BS date / range pickers on `@sikshyastra/bs-calendar` | S 00 | `[ ]` | | |
+| 1.3 | `@sikshyastra/bs-calendar` ported from restrofuel-audit (BS table identical, strict-index safe) + academic session labels + Nepali month/weekday names, Nepali digits, localized BS formatting | | `[x]` | 2026-12-18 | |
 | 1.4 | i18n: `en` / `ne` messages, locale cookie, user/school default, Nepali digits option, CI check for missing keys | | `[ ]` | | |
 | 1.5 | Local infra: Docker Compose (Postgres 17, MinIO as local R2), env validation (zod), pino logger, `/api/healthz` | | `[ ]` | | |
 | 1.6 | `lib/server/core` part 1: errors → JSON, route wrapper (parse → session → permission → module → service), zod request helpers, idempotency keys, optimistic `version` helper | | `[ ]` | | |

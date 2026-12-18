@@ -1,0 +1,11 @@
+{
+  "name": "@sikshyastra/bs-calendar",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Nepal calendar: BS ⇄ AD, Nepal day keys, BS months, fiscal years and academic sessions, presets, Nepali formatting",
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": "./src/index.ts"
+  }
+}
