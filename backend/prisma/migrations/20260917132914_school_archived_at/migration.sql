@@ -1,2 +1,0 @@
--- AlterTable
-ALTER TABLE "School" ADD COLUMN     "archivedAt" TIMESTAMP(3);

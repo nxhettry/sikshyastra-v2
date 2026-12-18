@@ -1,2 +1,0 @@
--- AlterEnum
-ALTER TYPE "AccountSubType" ADD VALUE 'DISCOUNT_GIVEN';

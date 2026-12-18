@@ -1,1 +1,0 @@
-ALTER TABLE "School" ADD COLUMN "isMaintenance" BOOLEAN NOT NULL DEFAULT false;

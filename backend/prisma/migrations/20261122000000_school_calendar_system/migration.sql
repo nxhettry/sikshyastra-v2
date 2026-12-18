@@ -1,1 +1,0 @@
-ALTER TABLE "School" ADD COLUMN "calendarSystem" TEXT NOT NULL DEFAULT 'AD';

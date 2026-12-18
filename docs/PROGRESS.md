@@ -23,7 +23,7 @@ Definition of done for every section:
 | 0.3 | System design, infra decisions D9–D12 | `[x]` | 2026-12-18 | `dfdc92e` |
 | 0.4 | Database schema (DBML per area) + ER diagrams + v1→v2 map | `[x]` | 2026-12-18 | `56d3f65` |
 | 0.5 | UI screen inventory + design prompts, decisions D13–D14 | `[x]` | 2026-12-18 | `c1a27f2` |
-| 0.6 | This progress plan | `[x]` | 2026-12-18 | |
+| 0.6 | This progress plan | `[x]` | 2026-12-18 | `dd32c1e` |
 
 ## Phase 1 — Foundation
 
@@ -31,7 +31,7 @@ Definition of done for every section:
 
 | # | Section | Needs | Status | Done on | Commit |
 |---|---|---|---|---|---|
-| 1.1 | Repo scaffold: remove v1 tree from `v2`, Next.js 16 app at root, npm workspaces (`packages/*`), TypeScript strict, ESLint, Vitest, folder layout from system design §3.1, `AGENTS.md` | | `[ ]` | | |
+| 1.1 | Repo scaffold: remove v1 tree from `v2`, Next.js 16 app at root, npm workspaces (`packages/*`), TypeScript strict, ESLint, Vitest, folder layout from system design §3.1, `AGENTS.md` | | `[x]` | 2026-12-18 | |
 | 1.2 | UI kit: Mantine theme (navy `#02367b` scale, Geist, radii, status badge palette), Tabler icons, base layout components (page header, data table, filter bar, drawer, empty state, stat tile), print-safe CSS | S 00 | `[ ]` | | |
 | 1.3 | `@sikshyastra/bs-calendar` ported from restrofuel-audit (BS table verified identical) + academic session / FY helpers + BS date and range pickers | | `[ ]` | | |
 | 1.4 | i18n: `en` / `ne` messages, locale cookie, user/school default, Nepali digits option, CI check for missing keys | | `[ ]` | | |
