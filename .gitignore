@@ -49,3 +49,7 @@ yarn-error.log*
 next-env.d.ts
 
 /src/generated/prisma
+
+# Production data dumps — never commit
+*.sql.dump
+prod_data*.sql
