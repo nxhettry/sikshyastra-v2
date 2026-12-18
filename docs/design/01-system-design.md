@@ -1,6 +1,7 @@
 # Sikshyastra v2 — System Design
 
 > Status: **Draft v1 for review** · 2026-12-18 (Poush 2083)
+> Domain: `APP_DOMAIN` = **sikshyastra.com** (schools at `<slug>.sikshyastra.com`).
 > Scope and product decisions: [`00-feature-scope.md`](./00-feature-scope.md) (D1–D8). Infrastructure decisions are in §16 (D9–D12).
 > Companion files (to be written): `02-schema.dbml` · `02-er-diagram.md` · `03-ui-screens-and-prompts.md`
 > Diagrams are Mermaid: they render on GitHub, in VS Code (Markdown Preview Mermaid Support) and at https://mermaid.live.
@@ -383,7 +384,7 @@ An **outbox** table (`notifications`): recipient, channel (`sms` | `push` | `ema
 | # | Decision | Choice |
 |---|---|---|
 | D9 | Hosting | **Own VPS, Docker Compose**: `app`, `worker`, `postgres`, `caddy`. Images built and pushed by GitHub Actions to GHCR; deploy by SHA tag, rollback by tag (as v1). |
-| D10 | School URL | **Subdomain per school** `<slug>.APP_DOMAIN`; platform at `console.APP_DOMAIN`; custom domains in R2. |
+| D10 | School URL | **Subdomain per school** `<slug>.sikshyastra.com`; platform at `console.sikshyastra.com`; marketing at `sikshyastra.com`; custom domains in R2. `APP_DOMAIN` env = `sikshyastra.com`. |
 | D11 | Files | **S3-compatible private bucket (Cloudflare R2)**, signed URLs, per-school prefixes. Cloudinary dropped. |
 | D12 | Cutover | **One cutover in a break** for the current institute: migrate everything, old app read-only, then retired (§17). |
 
