@@ -111,7 +111,9 @@ Table schools {
   calendar_display calendar_display [not null, default: 'BS']
   is_demo boolean [not null, default: false]
   suspended_reason text
-  archived_at timestamptz
+  maintenance_at timestamptz [note: 'per-school maintenance mode: every school user blocked (503), console unaffected']
+  maintenance_message text [note: '≤ 500 chars, shown on the maintenance page']
+  archived_at timestamptz [note: 'ARCHIVED schools resolve like an unknown address (404)']
   created_at timestamptz [not null]
   updated_at timestamptz [not null]
   Note: '''
@@ -188,6 +190,14 @@ Table support_sessions {
   ends_at timestamptz
   created_at timestamptz [not null]
   Note: 'Every request made in a support session is written to the school activity_log with actor_platform_user_id.'
+}
+
+Table platform_settings {
+  id smallint [pk, default: 1, note: 'singleton: CHECK (id = 1)']
+  maintenance_at timestamptz [note: 'global maintenance: every school blocked; console and landing keep working']
+  maintenance_message text
+  updated_at timestamptz [not null]
+  updated_by uuid
 }
 
 Table platform_changelog {

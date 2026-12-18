@@ -11,6 +11,8 @@ export type ErrorCode =
   | "FORBIDDEN"
   | "MODULE_DISABLED"
   | "READ_ONLY"
+  | "SUSPENDED"
+  | "MAINTENANCE"
   | "NOT_FOUND"
   | "CONFLICT"
   | "IDEMPOTENCY_MISMATCH"
@@ -27,6 +29,8 @@ export const ERROR_STATUS: Record<ErrorCode, number> = {
   FORBIDDEN: 403,
   MODULE_DISABLED: 403,
   READ_ONLY: 403,
+  SUSPENDED: 403,
+  MAINTENANCE: 503,
   NOT_FOUND: 404,
   CONFLICT: 409,
   IDEMPOTENCY_MISMATCH: 422,
@@ -68,6 +72,13 @@ export const moduleDisabled = (module: string) =>
   new AppError("MODULE_DISABLED", "This feature is not enabled for your school", { details: { module } });
 export const readOnly = (reason: string) =>
   new AppError("READ_ONLY", "Your school is in read-only mode", { details: { reason } });
+export const suspended = () => new AppError("SUSPENDED", "This school's account is suspended");
+export const MAINTENANCE_RETRY_AFTER_S = 300;
+export const maintenance = (message: string | null) =>
+  new AppError("MAINTENANCE", "Sikshyastra is under maintenance. Please try again shortly.", {
+    details: message ? { message } : undefined,
+    headers: { "Retry-After": String(MAINTENANCE_RETRY_AFTER_S) },
+  });
 export const notFound = (message = "Not found") => new AppError("NOT_FOUND", message);
 export const conflict = (message: string, details?: unknown) => new AppError("CONFLICT", message, { details });
 export const payloadTooLarge = (maxBytes: number) =>

@@ -127,11 +127,16 @@ flowchart LR
 
 ```
 app/
-  (school)/            staff web: dashboard, students, academics, exams, finance…
-  (portal)/            PWA: student, guardian, instructor views
-  (auth)/              login, reset, setup
-  console/             platform console (console.APP_DOMAIN only)
-  api/                 route handlers, one folder per module
+  school/              <slug>.APP_DOMAIN (proxy rewrites / → /school)
+    (staff)/           staff web: dashboard, students, academics, exams, finance…
+    (portal)/          PWA: student, guardian, instructor views
+    (auth)/            login, reset, setup
+  console/             console.APP_DOMAIN: platform console
+  site/                APP_DOMAIN: the v1 landing page (Tailwind, kept as it was) + /login school finder
+  api/
+    school/<module>/   route handlers for school hosts (/api/x → /api/school/x)
+    console/<module>/  route handlers for the console host
+    healthz/           served on every host
 lib/
   server/<module>/     services, repositories, policies (server-only)
   server/core/         tenant context, prisma, session, permissions, errors, activity log, jobs, files
@@ -164,6 +169,14 @@ The rule for every module is the same: `route.ts` → `lib/server/<module>/servi
 | `APP_DOMAIN` | Marketing / school finder page |
 
 The resolved `schoolId` is passed to route handlers in a signed internal header and becomes the request's tenant context (§5). A session is valid only on the host of the school it was created for.
+
+**Implementation (2.1).** `proxy.ts` → `lib/server/core/gate.ts`:
+
+- `classifyHost` (`lib/shared/hosts.ts`) → site / `www` (308 to the bare domain) / console / school slug / custom domain / unknown. Reserved slugs (`www`, `console`, `api`, …) are never schools.
+- Each host is rewritten into its own namespace (`/school`, `/console`, `/site`; APIs under `/api/school`, `/api/console`), so a path belonging to another host 404s. `/api/healthz` is served on every host.
+- School lookups (slug, or verified `school_domains.host`) and the global switch are cached per process for 10 s; `forgetResolvedHosts()` clears them after a console change.
+- Gates, in order: unknown or ARCHIVED → 404 `NOT_FOUND`; global or school maintenance → 503 `MAINTENANCE` (`Retry-After: 300`, message in details); SUSPENDED → 403 `SUSPENDED`; READ_ONLY → non-GET 403 `READ_ONLY` except `/api/auth/*`. ONBOARDING and GRACE pass. Pages get the same status as plain text until the gate screens exist; APIs get the JSON error shape.
+- The proxy always deletes an incoming `x-sk-tenant` and sets its own, HMAC-signed (60 s). Routes use `schoolHandler` / `consoleHandler` (`tenant-route.ts`), which trust only that header and run inside `runWithSchool` / `runAsPlatform`; pages use `pageTenant()`.
 
 ### 4.2 Login
 

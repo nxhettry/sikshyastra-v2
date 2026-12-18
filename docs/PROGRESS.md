@@ -39,14 +39,14 @@ Definition of done for every section:
 | 1.6 | `lib/server/core` part 1: error codes → JSON (incl. MODULE_DISABLED, READ_ONLY, 413), `handler` base wrapper (request id, per-host CSRF, error mapping, timing), zod body/query helpers with size limit, DB error backstops, request meta, idempotency hashing + key header (transactional runner joins the table in 1.7), optimistic `version` helpers. Tenant/session/permission/module layers join in 1.7 and 4.x | | `[x]` | 2026-12-18 | `0f77ab9` |
 | 1.7 | Database part 1: platform, core, identity tables (01–03) + raw-SQL migration (composite FKs, partial uniques, append-only triggers); tenant context + Prisma extension; two-school isolation test harness; transactional `idempotent()` runner (Prisma 7 + adapter-pg, 41 models, CHECKs + append-only/owner triggers, `/api/healthz` DB check) | | `[x]` | 2026-12-18 | `fc60770` |
 | 1.8 | Activity log writer, number sequences (gap-free, concurrency-tested), files service (signed upload/download, sha256 dedupe, per-school prefix guard) — plus `logActivity`/`changedFields` (secret fields scrubbed), `{TOKEN}` number templates, file-signature check, HMAC upload tokens; local SeaweedFS now enforces S3 auth + CORS | | `[x]` | 2026-12-18 | `b3dfae2` |
-| 1.9 | Jobs: table, worker process (claim with SKIP LOCKED, lease, retries, backoff), scheduler, `NOOP` job + kill-mid-job tests, job status hook for UI — lease fencing (`lease_id`), cancel, graceful shutdown, `job_schedules` slots, `IDEMPOTENCY_PURGE` + `FILES_PURGE`, real SIGKILL test; `/api/jobs/[id]` route waits for sessions (4.x) | | `[x]` | 2026-12-18 | |
+| 1.9 | Jobs: table, worker process (claim with SKIP LOCKED, lease, retries, backoff), scheduler, `NOOP` job + kill-mid-job tests, job status hook for UI — lease fencing (`lease_id`), cancel, graceful shutdown, `job_schedules` slots, `IDEMPOTENCY_PURGE` + `FILES_PURGE`, real SIGKILL test; `/api/jobs/[id]` route waits for sessions (4.x) | | `[x]` | 2026-12-18 | `72be49d` |
 | 1.10 | Deploy pipeline: Dockerfile (app + worker targets), Caddy with wildcard TLS, GitHub Actions (CI, image to GHCR, deploy by SHA, migrate-before-switch), staging subdomain | X: DNS for `*.sikshyastra.com`, Cloudflare R2 bucket + API token, staging VPS access | `[ ]` | | |
 
 ## Phase 2 — Platform, access and shell
 
 | # | Section | Needs | Status | Done on | Commit |
 |---|---|---|---|---|---|
-| 2.1 | Host → school resolution (`proxy.ts`), console host, suspended / read-only / maintenance gates | | `[ ]` | | |
+| 2.1 | Host → school resolution (`proxy.ts`), console host, suspended / read-only / maintenance gates — plus per-school + global maintenance switch, archived = 404, signed tenant header + `schoolHandler`/`consoleHandler`, v1 landing page on the bare domain with a school-address `/login`; gate pages are plain text until their screens exist | | `[x]` | 2026-12-18 | |
 | 2.2 | School auth: login (phone / username / email), argon2id + bcrypt-rehash, sessions (web / PWA lifetimes), rate limits, lockout, CSRF origin check, security headers | S 01 | `[ ]` | | |
 | 2.3 | Password reset by email link and SMS OTP (SMS provider stub until 4.6), first-login setup link | S 02 | `[ ]` | | |
 | 2.4 | TOTP 2FA (enrol, verify, trusted device, role policy), account page with active sessions | S 03, 04 | `[ ]` | | |

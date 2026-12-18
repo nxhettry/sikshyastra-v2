@@ -11,7 +11,7 @@ async function Welcome() {
   );
 }
 
-export default function HomePage() {
+export default function ConsoleHomePage() {
   return (
     <main style={{ fontFamily: "var(--font-geist-sans)", padding: "4rem", color: "#02367b" }}>
       <Suspense>

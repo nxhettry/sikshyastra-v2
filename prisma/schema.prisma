@@ -189,6 +189,9 @@ model School {
   calendarDisplay    CalendarDisplay  @default(BS) @map("calendar_display")
   isDemo             Boolean          @default(false) @map("is_demo")
   suspendedReason    String?          @map("suspended_reason")
+  /// Set while the school is in maintenance mode: every school user is blocked, the console is not.
+  maintenanceAt      DateTime?        @map("maintenance_at") @db.Timestamptz
+  maintenanceMessage String?          @map("maintenance_message")
   archivedAt         DateTime?        @map("archived_at") @db.Timestamptz
   createdAt          DateTime         @default(now()) @map("created_at") @db.Timestamptz
   updatedAt          DateTime         @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
@@ -334,6 +337,18 @@ model SupportSession {
   @@unique([schoolId, id])
   @@index([schoolId, createdAt])
   @@map("support_sessions")
+}
+
+/// Singleton (id = 1): platform-wide switches.
+model PlatformSettings {
+  id                 Int       @id @default(1) @db.SmallInt
+  /// Global maintenance: every school is blocked; the console and the landing page keep working.
+  maintenanceAt      DateTime? @map("maintenance_at") @db.Timestamptz
+  maintenanceMessage String?   @map("maintenance_message")
+  updatedAt          DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
+  updatedBy          String?   @map("updated_by") @db.Uuid
+
+  @@map("platform_settings")
 }
 
 model PlatformChangelog {
