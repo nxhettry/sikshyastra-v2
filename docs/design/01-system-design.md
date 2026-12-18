@@ -212,6 +212,15 @@ One database; every school-owned table has `school_id`.
 5. **Isolation test suite.** Two seeded schools; every list/get endpoint is called as school A and asserted to return nothing from school B. Runs in CI on every module.
 6. **Files**: object keys start with `schools/{schoolId}/`, and the signing service refuses keys outside the current school.
 
+**Implementation notes (1.7).**
+
+- Context lives in `lib/server/core/tenant.ts` (`runWithSchool`, `runAsPlatform`, `currentSchoolId`). The extension is `lib/server/core/tenant-extension.ts`; model lists are in `tenant-models.ts` and a test checks them against `schema.prisma`.
+- Composite FKs are declared in the Prisma schema (`fields: [schoolId, xId], references: [schoolId, id]`), so nested creates inherit `school_id` and Prisma generates the constraints.
+- Prisma's create types require `schoolId`. Callers pass `schoolId: currentSchoolId()` explicitly; the extension verifies it matches the context (and stamps it when missing).
+- Shared tables (`jobs`, `login_attempts`, `platform_activity_log`, `notification_templates`) have a nullable `school_id`. Only `notification_templates` reads include global rows (`school_id IS NULL`).
+- Raw SQL is not seen by the extension. It must name `school_id` in every predicate and insert.
+- The isolation suite runs against `sikshyastra_test` (refuses any other database name) and is reset per file.
+
 Postgres row-level security was considered. It needs `SET LOCAL` on every transaction and is not needed given (3). It stays an option if a reporting role is ever given direct SQL access.
 
 ### 5.1 Global vs school data

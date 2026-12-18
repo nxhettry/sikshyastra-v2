@@ -10,14 +10,14 @@ const base64Bytes = (min: number, exact = false) =>
     { message: exact ? `must be exactly ${min} bytes, base64` : `must be at least ${min} bytes, base64` },
   );
 
-const optionalString = z
-  .string()
-  .optional()
-  .transform((v) => v || undefined);
+/** `.env` files write unset values as `KEY=""`; treat those as absent. */
+const unsetIfEmpty = <T extends z.ZodType>(schema: T) => z.preprocess((v) => (v === "" ? undefined : v), schema);
+
+const optionalString = unsetIfEmpty(z.string().optional());
 
 export const envSchema = z.object({
   NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
-  LOG_LEVEL: z.enum(["fatal", "error", "warn", "info", "debug", "trace", "silent"]).optional(),
+  LOG_LEVEL: unsetIfEmpty(z.enum(["fatal", "error", "warn", "info", "debug", "trace", "silent"]).optional()),
   /** Set by the image build; reported by /api/healthz. */
   APP_VERSION: z.string().default("dev"),
 

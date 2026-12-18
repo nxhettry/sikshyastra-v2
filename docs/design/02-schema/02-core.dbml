@@ -57,6 +57,7 @@ Table school_settings {
   sms_sender_name text
   notify_absence boolean [not null, default: false]
   notify_fee_due boolean [not null, default: true]
+  version int [not null, default: 1]
   updated_at timestamptz [not null]
   updated_by uuid
   Note: 'One row per school. Typed columns, not a key/value bag, so every setting is validated and discoverable.'
@@ -97,8 +98,10 @@ Table activity_log {
   after jsonb
   reason text
   ip inet
+  request_id text [note: 'x-request-id of the originating request']
   created_at timestamptz [not null]
   indexes {
+    (school_id, id) [unique]
     (school_id, created_at)
     (school_id, entity, entity_id)
     (school_id, actor_user_id, created_at)
@@ -110,12 +113,15 @@ Table idempotency_keys {
   school_id uuid [not null, ref: > schools.id]
   user_id uuid [not null, ref: > users.id]
   key text [not null]
-  request_hash bytea [not null]
+  route text [not null, note: 'method + path the key was used on']
+  request_hash bytea [not null, note: 'sha256 of canonical JSON body, 32 bytes']
   response_status smallint
   response_body jsonb
   created_at timestamptz [not null]
+  expires_at timestamptz [not null]
   indexes {
     (school_id, user_id, key) [pk]
+    expires_at
   }
   Note: 'Kept 24 h. Required on every money POST.'
 }
@@ -205,6 +211,7 @@ Table notifications {
 }
 
 Table notification_reads {
+  school_id uuid [not null, ref: > schools.id, note: 'composite FK (school_id, notification_id)']
   notification_id bigint [pk, ref: > notifications.id]
   read_at timestamptz [not null]
 }
@@ -250,6 +257,7 @@ Table print_preferences {
 }
 
 Table user_changelog_reads {
+  school_id uuid [not null, ref: > schools.id, note: 'composite FK (school_id, user_id)']
   user_id uuid [not null, ref: > users.id]
   changelog_id uuid [not null, ref: > platform_changelog.id]
   read_at timestamptz [not null]

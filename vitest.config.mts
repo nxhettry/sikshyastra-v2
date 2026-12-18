@@ -1,5 +1,8 @@
 import { fileURLToPath } from "node:url";
+import { config as loadEnv } from "dotenv";
 import { defineConfig } from "vitest/config";
+
+loadEnv({ path: [".env.test.local", ".env.local"], quiet: true });
 
 export default defineConfig({
   resolve: {
@@ -12,7 +15,13 @@ export default defineConfig({
   test: {
     environment: "node",
     include: ["test/**/*.test.ts", "packages/*/test/**/*.test.ts"],
-    passWithNoTests: true,
+    globalSetup: ["test/global-setup.ts"],
+    env: {
+      NODE_ENV: "test",
+      DATABASE_URL: process.env.TEST_DATABASE_URL ?? "",
+    },
+    // Database tests share one database; files run one at a time.
+    fileParallelism: false,
     testTimeout: 20_000,
   },
 });

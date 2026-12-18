@@ -1,0 +1,1042 @@
+// Sikshyastra v2 — Prisma schema. Shape source of truth: docs/design/02-schema/*.dbml.
+// Postgres names are snake_case.
+//
+// Tenancy: every school-owned model has `schoolId` and @@unique([schoolId, id]); every relation
+// between two school-owned models is composite (schoolId, xId) → (schoolId, id), so a row in one
+// school can never point at another school's row, nested creates inherit schoolId, and the
+// tenant extension (lib/server/core/db) scopes every query.
+// Relations sharing `schoolId` use onDelete Restrict/Cascade only: SetNull would null schoolId.
+//
+// What Prisma cannot express (partial and expression unique indexes, CHECKs, append-only
+// triggers) lives in prisma/migrations/*_constraints/migration.sql.
+
+generator client {
+  provider = "prisma-client"
+  output   = "../lib/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+//////////////////////////////////////////////////////////////
+// Shared enums (00)
+//////////////////////////////////////////////////////////////
+
+enum Language {
+  en
+  ne
+
+  @@map("language")
+}
+
+enum CalendarDisplay {
+  BS
+  AD
+
+  @@map("calendar_display")
+}
+
+enum DayOfWeek {
+  SUN
+  MON
+  TUE
+  WED
+  THU
+  FRI
+  SAT
+
+  @@map("day_of_week")
+}
+
+//////////////////////////////////////////////////////////////
+// 01 · Platform
+//////////////////////////////////////////////////////////////
+
+enum PlatformRole {
+  OWNER
+  STAFF
+
+  @@map("platform_role")
+}
+
+enum SchoolStatus {
+  ONBOARDING
+  ACTIVE
+  GRACE
+  READ_ONLY
+  SUSPENDED
+  ARCHIVED
+
+  @@map("school_status")
+}
+
+enum InstitutionType {
+  CONSTITUENT
+  PARTNERSHIP
+  TECS
+  PRIVATE_AFFILIATED
+
+  @@map("institution_type")
+}
+
+enum InvoiceStatus {
+  DRAFT
+  ISSUED
+  PAID
+  VOID
+
+  @@map("invoice_status")
+}
+
+enum SupportSessionStatus {
+  REQUESTED
+  APPROVED
+  ACTIVE
+  ENDED
+  DENIED
+  EXPIRED
+
+  @@map("support_session_status")
+}
+
+model PlatformUser {
+  id            String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  email         String       @unique
+  name          String
+  role          PlatformRole
+  passwordHash  String       @map("password_hash")
+  totpSecretEnc Bytes        @map("totp_secret_enc")
+  isActive      Boolean      @default(true) @map("is_active")
+  lastLoginAt   DateTime?    @map("last_login_at") @db.Timestamptz
+  createdAt     DateTime     @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt     DateTime     @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
+
+  sessions           PlatformSession[]
+  moduleChanges      SchoolModule[]
+  invoicesCreated    PlatformInvoice[]
+  paymentsRecorded   PlatformInvoicePayment[]
+  supportSessions    SupportSession[]         @relation("SupportSessionAgent")
+  emergencyApprovals SupportSession[]         @relation("SupportSessionEmergency")
+  platformActivity   PlatformActivityLog[]
+  schoolActivity     ActivityLog[]
+
+  @@map("platform_users")
+}
+
+model PlatformSession {
+  id             String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  platformUserId String   @map("platform_user_id") @db.Uuid
+  tokenHash      Bytes    @unique @map("token_hash")
+  expiresAt      DateTime @map("expires_at") @db.Timestamptz
+  lastSeenAt     DateTime @map("last_seen_at") @db.Timestamptz
+  ip             String?  @db.Inet
+  userAgent      String?  @map("user_agent")
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  platformUser PlatformUser @relation(fields: [platformUserId], references: [id], onDelete: Cascade)
+
+  @@index([platformUserId])
+  @@map("platform_sessions")
+}
+
+model Plan {
+  id           String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  code         String   @unique
+  name         String
+  modules      String[]
+  studentCap   Int?     @map("student_cap")
+  storageCapMb Int?     @map("storage_cap_mb")
+  smsPerMonth  Int      @default(0) @map("sms_per_month")
+  pricePerYear Decimal  @map("price_per_year") @db.Decimal(14, 2)
+  isActive     Boolean  @default(true) @map("is_active")
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt    DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
+
+  schools School[]
+
+  @@map("plans")
+}
+
+model School {
+  id                 String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  slug               String           @unique
+  status             SchoolStatus     @default(ONBOARDING)
+  planId             String           @map("plan_id") @db.Uuid
+  renewalOn          DateTime?        @map("renewal_on") @db.Date
+  graceDays          Int              @default(15) @map("grace_days")
+  extraModules       String[]         @default([]) @map("extra_modules")
+  studentCapOverride Int?             @map("student_cap_override")
+  nameEn             String           @map("name_en")
+  nameNe             String?          @map("name_ne")
+  shortName          String?          @map("short_name")
+  ctevtCode          String?          @map("ctevt_code")
+  institutionType    InstitutionType? @map("institution_type")
+  establishedBsYear  Int?             @map("established_bs_year") @db.SmallInt
+  pan                String?
+  registrationNo     String?          @map("registration_no")
+  motto              String?
+  provinceId         Int?             @map("province_id") @db.SmallInt
+  districtId         Int?             @map("district_id") @db.SmallInt
+  localLevelId       Int?             @map("local_level_id")
+  ward               Int?             @db.SmallInt
+  addressLine        String?          @map("address_line")
+  phone              String?
+  email              String?
+  website            String?
+  logoFileId         String?          @map("logo_file_id") @db.Uuid
+  defaultLanguage    Language         @default(en) @map("default_language")
+  calendarDisplay    CalendarDisplay  @default(BS) @map("calendar_display")
+  isDemo             Boolean          @default(false) @map("is_demo")
+  suspendedReason    String?          @map("suspended_reason")
+  archivedAt         DateTime?        @map("archived_at") @db.Timestamptz
+  createdAt          DateTime         @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt          DateTime         @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
+
+  plan       Plan            @relation(fields: [planId], references: [id], onDelete: Restrict)
+  province   GeoProvince?    @relation(fields: [provinceId], references: [id], onDelete: Restrict)
+  district   GeoDistrict?    @relation(fields: [districtId], references: [id], onDelete: Restrict)
+  localLevel GeoLocalLevel?  @relation(fields: [localLevelId], references: [id], onDelete: Restrict)
+  settings   SchoolSettings?
+  logo       File?           @relation("SchoolLogo", fields: [id, logoFileId], references: [schoolId, id], onDelete: Restrict)
+
+  domains               SchoolDomain[]
+  modules               SchoolModule[]
+  invoices              PlatformInvoice[]
+  supportSessions       SupportSession[]
+  platformActivity      PlatformActivityLog[]
+  files                 File[]
+  activity              ActivityLog[]
+  idempotencyKeys       IdempotencyKey[]
+  numberSequences       NumberSequence[]
+  numberFormats         NumberFormat[]
+  jobs                  Job[]
+  notificationTemplates NotificationTemplate[]
+  notifications         Notification[]
+  notificationReads     NotificationRead[]
+  importBatches         ImportBatch[]
+  importRows            ImportRow[]
+  printPreferences      PrintPreference[]
+  changelogReads        UserChangelogRead[]
+  setupChecklists       SetupChecklist[]
+  users                 User[]
+  sessions              Session[]
+  loginAttempts         LoginAttempt[]
+  oneTimeCodes          OneTimeCode[]
+  roles                 Role[]
+  rolePermissions       RolePermission[]
+  userRoles             UserRole[]
+  pushSubscriptions     PushSubscription[]
+  notificationPrefs     UserNotificationPref[]
+
+  @@index([status])
+  @@map("schools")
+}
+
+model SchoolDomain {
+  id         String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  schoolId   String    @map("school_id") @db.Uuid
+  host       String    @unique
+  verifiedAt DateTime? @map("verified_at") @db.Timestamptz
+  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz
+
+  school School @relation(fields: [schoolId], references: [id], onDelete: Restrict)
+
+  @@unique([schoolId, id])
+  @@map("school_domains")
+}
+
+model SchoolModule {
+  schoolId          String    @map("school_id") @db.Uuid
+  moduleKey         String    @map("module_key")
+  enabled           Boolean
+  enabledAt         DateTime? @map("enabled_at") @db.Timestamptz
+  setupCompletedAt  DateTime? @map("setup_completed_at") @db.Timestamptz
+  updatedByPlatform String?   @map("updated_by_platform") @db.Uuid
+  updatedByUser     String?   @map("updated_by_user") @db.Uuid
+  updatedAt         DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
+
+  school          School        @relation(fields: [schoolId], references: [id], onDelete: Restrict)
+  platformUpdater PlatformUser? @relation(fields: [updatedByPlatform], references: [id], onDelete: Restrict)
+
+  @@id([schoolId, moduleKey])
+  @@map("school_modules")
+}
+
+model PlatformInvoice {
+  id         String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  invoiceNo  String        @unique @map("invoice_no")
+  schoolId   String        @map("school_id") @db.Uuid
+  status     InvoiceStatus @default(DRAFT)
+  periodFrom DateTime      @map("period_from") @db.Date
+  periodTo   DateTime      @map("period_to") @db.Date
+  lines      Json
+  subtotal   Decimal       @db.Decimal(14, 2)
+  discount   Decimal       @default(0) @db.Decimal(14, 2)
+  vat        Decimal       @default(0) @db.Decimal(14, 2)
+  total      Decimal       @db.Decimal(14, 2)
+  issuedOn   DateTime?     @map("issued_on") @db.Date
+  dueOn      DateTime?     @map("due_on") @db.Date
+  fileId     String?       @map("file_id") @db.Uuid
+  notes      String?
+  createdBy  String        @map("created_by") @db.Uuid
+  createdAt  DateTime      @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt  DateTime      @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
+
+  school   School                   @relation(fields: [schoolId], references: [id], onDelete: Restrict)
+  file     File?                    @relation(fields: [schoolId, fileId], references: [schoolId, id], onDelete: Restrict)
+  creator  PlatformUser             @relation(fields: [createdBy], references: [id], onDelete: Restrict)
+  payments PlatformInvoicePayment[]
+
+  @@unique([schoolId, id])
+  @@index([schoolId, periodFrom])
+  @@map("platform_invoices")
+}
+
+model PlatformInvoicePayment {
+  id         String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  invoiceId  String   @map("invoice_id") @db.Uuid
+  amount     Decimal  @db.Decimal(14, 2)
+  paidOn     DateTime @map("paid_on") @db.Date
+  method     String
+  reference  String?
+  recordedBy String   @map("recorded_by") @db.Uuid
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  invoice  PlatformInvoice @relation(fields: [invoiceId], references: [id], onDelete: Restrict)
+  recorder PlatformUser    @relation(fields: [recordedBy], references: [id], onDelete: Restrict)
+
+  @@index([invoiceId])
+  @@map("platform_invoice_payments")
+}
+
+model SupportSession {
+  id                  String               @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  schoolId            String               @map("school_id") @db.Uuid
+  platformUserId      String               @map("platform_user_id") @db.Uuid
+  status              SupportSessionStatus
+  reason              String
+  canWrite            Boolean              @default(false) @map("can_write")
+  requestedMinutes    Int                  @map("requested_minutes")
+  approvedByUser      String?              @map("approved_by_user") @db.Uuid
+  emergencyApprovedBy String?              @map("emergency_approved_by") @db.Uuid
+  startsAt            DateTime?            @map("starts_at") @db.Timestamptz
+  endsAt              DateTime?            @map("ends_at") @db.Timestamptz
+  createdAt           DateTime             @default(now()) @map("created_at") @db.Timestamptz
+
+  school            School        @relation(fields: [schoolId], references: [id], onDelete: Restrict)
+  agent             PlatformUser  @relation("SupportSessionAgent", fields: [platformUserId], references: [id], onDelete: Restrict)
+  approver          User?         @relation("SupportSessionApprover", fields: [schoolId, approvedByUser], references: [schoolId, id], onDelete: Restrict)
+  emergencyApprover PlatformUser? @relation("SupportSessionEmergency", fields: [emergencyApprovedBy], references: [id], onDelete: Restrict)
+  activity          ActivityLog[]
+  sessions          Session[]
+
+  @@unique([schoolId, id])
+  @@index([schoolId, createdAt])
+  @@map("support_sessions")
+}
+
+model PlatformChangelog {
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  publishedOn DateTime @map("published_on") @db.Date
+  moduleKey   String?  @map("module_key")
+  titleEn     String   @map("title_en")
+  titleNe     String?  @map("title_ne")
+  bodyEn      String   @map("body_en")
+  bodyNe      String?  @map("body_ne")
+  audience    String[]
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  reads UserChangelogRead[]
+
+  @@index([publishedOn])
+  @@map("platform_changelog")
+}
+
+model PlatformActivityLog {
+  id             BigInt   @id @default(autoincrement())
+  platformUserId String?  @map("platform_user_id") @db.Uuid
+  action         String
+  schoolId       String?  @map("school_id") @db.Uuid
+  entity         String?
+  entityId       String?  @map("entity_id")
+  data           Json?
+  ip             String?  @db.Inet
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  platformUser PlatformUser? @relation(fields: [platformUserId], references: [id], onDelete: Restrict)
+  school       School?       @relation(fields: [schoolId], references: [id], onDelete: Restrict)
+
+  @@index([createdAt])
+  @@index([schoolId, createdAt])
+  @@map("platform_activity_log")
+}
+
+model GeoProvince {
+  id     Int    @id @db.SmallInt
+  nameEn String @map("name_en")
+  nameNe String @map("name_ne")
+
+  districts GeoDistrict[]
+  schools   School[]
+
+  @@map("geo_provinces")
+}
+
+model GeoDistrict {
+  id         Int    @id @db.SmallInt
+  provinceId Int    @map("province_id") @db.SmallInt
+  nameEn     String @map("name_en")
+  nameNe     String @map("name_ne")
+
+  province    GeoProvince     @relation(fields: [provinceId], references: [id], onDelete: Restrict)
+  localLevels GeoLocalLevel[]
+  schools     School[]
+
+  @@index([provinceId])
+  @@map("geo_districts")
+}
+
+model GeoLocalLevel {
+  id         Int    @id
+  districtId Int    @map("district_id") @db.SmallInt
+  nameEn     String @map("name_en")
+  nameNe     String @map("name_ne")
+  kind       String
+  wards      Int    @db.SmallInt
+
+  district GeoDistrict @relation(fields: [districtId], references: [id], onDelete: Restrict)
+  schools  School[]
+
+  @@index([districtId])
+  @@map("geo_local_levels")
+}
+
+model CatalogProgramme {
+  id       String  @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  code     String  @unique
+  nameEn   String  @map("name_en")
+  nameNe   String? @map("name_ne")
+  level    String
+  trade    String
+  isActive Boolean @default(true) @map("is_active")
+
+  curricula CatalogCurriculum[]
+
+  @@map("catalog_programmes")
+}
+
+model CatalogCurriculum {
+  id                  String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  programmeId         String    @map("programme_id") @db.Uuid
+  revisionLabel       String    @map("revision_label")
+  effectiveFromBsYear Int?      @map("effective_from_bs_year") @db.SmallInt
+  payload             Json
+  sourceFileId        String?   @map("source_file_id") @db.Uuid
+  publishedAt         DateTime? @map("published_at") @db.Timestamptz
+  supersededBy        String?   @map("superseded_by") @db.Uuid
+
+  programme    CatalogProgramme    @relation(fields: [programmeId], references: [id], onDelete: Restrict)
+  successor    CatalogCurriculum?  @relation("CurriculumSupersession", fields: [supersededBy], references: [id], onDelete: Restrict)
+  predecessors CatalogCurriculum[] @relation("CurriculumSupersession")
+
+  @@unique([programmeId, revisionLabel])
+  @@map("catalog_curricula")
+}
+
+model CatalogGradingScheme {
+  id      String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  code    String @unique
+  name    String
+  payload Json
+
+  @@map("catalog_grading_schemes")
+}
+
+//////////////////////////////////////////////////////////////
+// 02 · Core
+//////////////////////////////////////////////////////////////
+
+enum JobStatus {
+  QUEUED
+  RUNNING
+  DONE
+  FAILED
+  CANCELLED
+
+  @@map("job_status")
+}
+
+enum NotificationChannel {
+  SMS
+  PUSH
+  EMAIL
+  IN_APP
+
+  @@map("notification_channel")
+}
+
+enum NotificationStatus {
+  QUEUED
+  SENT
+  DELIVERED
+  FAILED
+  SKIPPED
+
+  @@map("notification_status")
+}
+
+enum ImportStatus {
+  VALIDATING
+  PREVIEW
+  COMMITTING
+  DONE
+  FAILED
+  CANCELLED
+
+  @@map("import_status")
+}
+
+model SchoolSettings {
+  schoolId                        String      @id @map("school_id") @db.Uuid
+  defaultAttendanceThreshold      Decimal     @default(75) @map("default_attendance_threshold") @db.Decimal(5, 2)
+  attendanceMode                  String      @default("PERIOD") @map("attendance_mode")
+  marksAutolockDays               Int         @default(7) @map("marks_autolock_days") @db.SmallInt
+  retotalingWindowDays            Int         @default(7) @map("retotaling_window_days") @db.SmallInt
+  eligibilityRequiresFeeClearance Boolean     @default(false) @map("eligibility_requires_fee_clearance")
+  weekOff                         DayOfWeek[] @default([SAT]) @map("week_off")
+  guardianPolicy                  String      @default("CONSENT") @map("guardian_policy")
+  totpRequiredRoles               String[]    @default(["school_admin", "principal", "accountant"]) @map("totp_required_roles")
+  feeDueDays                      Int         @default(15) @map("fee_due_days") @db.SmallInt
+  receiptFooter                   String?     @map("receipt_footer")
+  printHeader                     Json?       @map("print_header")
+  smsSenderName                   String?     @map("sms_sender_name")
+  notifyAbsence                   Boolean     @default(false) @map("notify_absence")
+  notifyFeeDue                    Boolean     @default(true) @map("notify_fee_due")
+  version                         Int         @default(1)
+  updatedAt                       DateTime    @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
+  updatedBy                       String?     @map("updated_by") @db.Uuid
+
+  school School @relation(fields: [schoolId], references: [id], onDelete: Restrict)
+
+  @@map("school_settings")
+}
+
+model File {
+  id           String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  schoolId     String    @map("school_id") @db.Uuid
+  objectKey    String    @unique @map("object_key")
+  sha256       Bytes
+  mime         String
+  sizeBytes    Int       @map("size_bytes")
+  originalName String    @map("original_name")
+  ownerEntity  String    @map("owner_entity")
+  ownerId      String    @map("owner_id") @db.Uuid
+  purpose      String?
+  variants     Json?
+  uploadedBy   String?   @map("uploaded_by") @db.Uuid
+  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  deletedAt    DateTime? @map("deleted_at") @db.Timestamptz
+
+  school        School            @relation(fields: [schoolId], references: [id], onDelete: Restrict)
+  uploader      User?             @relation("FileUploader", fields: [schoolId, uploadedBy], references: [schoolId, id], onDelete: Restrict)
+  invoices      PlatformInvoice[]
+  importBatches ImportBatch[]
+  userPhotos    User[]            @relation("UserPhoto")
+  logoOf        School[]          @relation("SchoolLogo")
+
+  @@unique([schoolId, id])
+  @@index([schoolId, ownerEntity, ownerId])
+  @@index([schoolId, sha256])
+  @@map("files")
+}
+
+model ActivityLog {
+  id                  BigInt   @id @default(autoincrement())
+  schoolId            String   @map("school_id") @db.Uuid
+  actorUserId         String?  @map("actor_user_id") @db.Uuid
+  actorPlatformUserId String?  @map("actor_platform_user_id") @db.Uuid
+  supportSessionId    String?  @map("support_session_id") @db.Uuid
+  action              String
+  entity              String?
+  entityId            String?  @map("entity_id")
+  before              Json?
+  after               Json?
+  reason              String?
+  ip                  String?  @db.Inet
+  requestId           String?  @map("request_id")
+  createdAt           DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  school         School          @relation(fields: [schoolId], references: [id], onDelete: Restrict)
+  actor          User?           @relation(fields: [schoolId, actorUserId], references: [schoolId, id], onDelete: Restrict)
+  platformActor  PlatformUser?   @relation(fields: [actorPlatformUserId], references: [id], onDelete: Restrict)
+  supportSession SupportSession? @relation(fields: [schoolId, supportSessionId], references: [schoolId, id], onDelete: Restrict)
+
+  @@unique([schoolId, id])
+  @@index([schoolId, createdAt])
+  @@index([schoolId, entity, entityId])
+  @@index([schoolId, actorUserId, createdAt])
+  @@map("activity_log")
+}
+
+model IdempotencyKey {
+  schoolId       String   @map("school_id") @db.Uuid
+  userId         String   @map("user_id") @db.Uuid
+  key            String
+  route          String
+  requestHash    Bytes    @map("request_hash")
+  responseStatus Int?     @map("response_status") @db.SmallInt
+  responseBody   Json?    @map("response_body")
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz
+  expiresAt      DateTime @map("expires_at") @db.Timestamptz
+
+  school School @relation(fields: [schoolId], references: [id], onDelete: Restrict)
+  user   User   @relation(fields: [schoolId, userId], references: [schoolId, id], onDelete: Cascade)
+
+  @@id([schoolId, userId, key])
+  @@index([expiresAt])
+  @@map("idempotency_keys")
+}
+
+model NumberSequence {
+  schoolId   String   @map("school_id") @db.Uuid
+  key        String
+  lastNumber Int      @map("last_number")
+  updatedAt  DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
+
+  school School @relation(fields: [schoolId], references: [id], onDelete: Restrict)
+
+  @@id([schoolId, key])
+  @@map("number_sequences")
+}
+
+model NumberFormat {
+  schoolId  String   @map("school_id") @db.Uuid
+  kind      String
+  template  String
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
+  updatedBy String?  @map("updated_by") @db.Uuid
+
+  school School @relation(fields: [schoolId], references: [id], onDelete: Restrict)
+
+  @@id([schoolId, kind])
+  @@map("number_formats")
+}
+
+model Job {
+  id             String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  schoolId       String?   @map("school_id") @db.Uuid
+  type           String
+  status         JobStatus @default(QUEUED)
+  payload        Json
+  progress       Json?
+  result         Json?
+  error          String?
+  dedupeKey      String?   @map("dedupe_key")
+  runAfter       DateTime  @default(now()) @map("run_after") @db.Timestamptz
+  attempts       Int       @default(0) @db.SmallInt
+  maxAttempts    Int       @default(5) @map("max_attempts") @db.SmallInt
+  leaseExpiresAt DateTime? @map("lease_expires_at") @db.Timestamptz
+  startedAt      DateTime? @map("started_at") @db.Timestamptz
+  finishedAt     DateTime? @map("finished_at") @db.Timestamptz
+  requestedBy    String?   @map("requested_by") @db.Uuid
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz
+
+  school        School?       @relation(fields: [schoolId], references: [id], onDelete: Restrict)
+  requester     User?         @relation(fields: [schoolId, requestedBy], references: [schoolId, id], onDelete: Restrict)
+  importBatches ImportBatch[]
+
+  @@index([status, runAfter])
+  @@index([schoolId, type, createdAt])
+  @@map("jobs")
+}
+
+model NotificationTemplate {
+  id        String              @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  schoolId  String?             @map("school_id") @db.Uuid
+  key       String
+  channel   NotificationChannel
+  language  Language
+  body      String
+  isActive  Boolean             @default(true) @map("is_active")
+  createdAt DateTime            @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt DateTime            @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
+  updatedBy String?             @map("updated_by") @db.Uuid
+
+  school School? @relation(fields: [schoolId], references: [id], onDelete: Restrict)
+
+  @@map("notification_templates")
+}
+
+model Notification {
+  id               BigInt              @id @default(autoincrement())
+  schoolId         String              @map("school_id") @db.Uuid
+  recipientUserId  String?             @map("recipient_user_id") @db.Uuid
+  recipientAddress String?             @map("recipient_address")
+  channel          NotificationChannel
+  templateKey      String              @map("template_key")
+  language         Language
+  payload          Json
+  rendered         String?
+  status           NotificationStatus  @default(QUEUED)
+  sendAt           DateTime            @default(now()) @map("send_at") @db.Timestamptz
+  providerRef      String?             @map("provider_ref")
+  segments         Int?                @db.SmallInt
+  error            String?
+  sourceEntity     String?             @map("source_entity")
+  sourceId         String?             @map("source_id") @db.Uuid
+  createdAt        DateTime            @default(now()) @map("created_at") @db.Timestamptz
+  sentAt           DateTime?           @map("sent_at") @db.Timestamptz
+
+  school    School             @relation(fields: [schoolId], references: [id], onDelete: Restrict)
+  recipient User?              @relation(fields: [schoolId, recipientUserId], references: [schoolId, id], onDelete: Restrict)
+  reads     NotificationRead[]
+
+  @@unique([schoolId, id])
+  @@index([schoolId, createdAt])
+  @@index([status, sendAt])
+  @@index([schoolId, recipientUserId, createdAt])
+  @@map("notifications")
+}
+
+model NotificationRead {
+  schoolId       String   @map("school_id") @db.Uuid
+  notificationId BigInt   @id @map("notification_id")
+  readAt         DateTime @default(now()) @map("read_at") @db.Timestamptz
+
+  school       School       @relation(fields: [schoolId], references: [id], onDelete: Restrict)
+  notification Notification @relation(fields: [schoolId, notificationId], references: [schoolId, id], onDelete: Cascade)
+
+  @@map("notification_reads")
+}
+
+model ImportBatch {
+  id            String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  schoolId      String       @map("school_id") @db.Uuid
+  kind          String
+  status        ImportStatus
+  fileId        String       @map("file_id") @db.Uuid
+  contentHash   Bytes        @map("content_hash")
+  options       Json?
+  totalRows     Int?         @map("total_rows")
+  validRows     Int?         @map("valid_rows")
+  committedRows Int?         @map("committed_rows")
+  jobId         String?      @map("job_id") @db.Uuid
+  createdBy     String       @map("created_by") @db.Uuid
+  createdAt     DateTime     @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt     DateTime     @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
+
+  school  School      @relation(fields: [schoolId], references: [id], onDelete: Restrict)
+  file    File        @relation(fields: [schoolId, fileId], references: [schoolId, id], onDelete: Restrict)
+  job     Job?        @relation(fields: [jobId], references: [id], onDelete: Restrict)
+  creator User        @relation(fields: [schoolId, createdBy], references: [schoolId, id], onDelete: Restrict)
+  rows    ImportRow[]
+
+  @@unique([schoolId, id])
+  @@index([schoolId, kind, createdAt])
+  @@map("import_batches")
+}
+
+model ImportRow {
+  id             BigInt  @id @default(autoincrement())
+  schoolId       String  @map("school_id") @db.Uuid
+  batchId        String  @map("batch_id") @db.Uuid
+  rowNumber      Int     @map("row_number")
+  data           Json
+  errors         Json?
+  resultEntityId String? @map("result_entity_id") @db.Uuid
+
+  school School      @relation(fields: [schoolId], references: [id], onDelete: Restrict)
+  batch  ImportBatch @relation(fields: [schoolId, batchId], references: [schoolId, id], onDelete: Cascade)
+
+  @@unique([schoolId, id])
+  @@unique([batchId, rowNumber])
+  @@map("import_rows")
+}
+
+model PrintPreference {
+  schoolId  String   @map("school_id") @db.Uuid
+  docKind   String   @map("doc_kind")
+  variant   String   @default("modern")
+  paperSize String   @default("A4") @map("paper_size")
+  options   Json     @default("{}")
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
+  updatedBy String?  @map("updated_by") @db.Uuid
+
+  school School @relation(fields: [schoolId], references: [id], onDelete: Restrict)
+
+  @@id([schoolId, docKind])
+  @@map("print_preferences")
+}
+
+model UserChangelogRead {
+  schoolId    String   @map("school_id") @db.Uuid
+  userId      String   @map("user_id") @db.Uuid
+  changelogId String   @map("changelog_id") @db.Uuid
+  readAt      DateTime @default(now()) @map("read_at") @db.Timestamptz
+
+  school    School            @relation(fields: [schoolId], references: [id], onDelete: Restrict)
+  user      User              @relation(fields: [schoolId, userId], references: [schoolId, id], onDelete: Cascade)
+  changelog PlatformChangelog @relation(fields: [changelogId], references: [id], onDelete: Cascade)
+
+  @@id([userId, changelogId])
+  @@map("user_changelog_reads")
+}
+
+model SetupChecklist {
+  schoolId    String    @map("school_id") @db.Uuid
+  moduleKey   String    @map("module_key")
+  stepKey     String    @map("step_key")
+  completedAt DateTime? @map("completed_at") @db.Timestamptz
+  completedBy String?   @map("completed_by") @db.Uuid
+
+  school    School @relation(fields: [schoolId], references: [id], onDelete: Restrict)
+  completer User?  @relation(fields: [schoolId, completedBy], references: [schoolId, id], onDelete: Restrict)
+
+  @@id([schoolId, moduleKey, stepKey])
+  @@map("setup_checklists")
+}
+
+//////////////////////////////////////////////////////////////
+// 03 · Identity and access
+//////////////////////////////////////////////////////////////
+
+enum UserKind {
+  STAFF
+  STUDENT
+  GUARDIAN
+  EXTERNAL
+
+  @@map("user_kind")
+}
+
+enum UserStatus {
+  INVITED
+  ACTIVE
+  LOCKED
+  DISABLED
+
+  @@map("user_status")
+}
+
+enum PermissionScope {
+  SCHOOL
+  DEPARTMENT
+  ASSIGNED
+  OWN
+
+  @@map("permission_scope")
+}
+
+enum OtpPurpose {
+  PASSWORD_RESET
+  PHONE_VERIFY
+  LOGIN_2FA_SMS
+
+  @@map("otp_purpose")
+}
+
+model User {
+  id                 String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  schoolId           String           @map("school_id") @db.Uuid
+  kind               UserKind
+  status             UserStatus       @default(INVITED)
+  nameEn             String           @map("name_en")
+  nameNe             String?          @map("name_ne")
+  username           String?
+  phone              String?
+  email              String?
+  passwordHash       String?          @map("password_hash")
+  passwordChangedAt  DateTime?        @map("password_changed_at") @db.Timestamptz
+  mustChangePassword Boolean          @default(false) @map("must_change_password")
+  totpSecretEnc      Bytes?           @map("totp_secret_enc")
+  totpEnabledAt      DateTime?        @map("totp_enabled_at") @db.Timestamptz
+  totpLastStep       BigInt?          @map("totp_last_step")
+  failedLogins       Int              @default(0) @map("failed_logins") @db.SmallInt
+  lockedUntil        DateTime?        @map("locked_until") @db.Timestamptz
+  language           Language?
+  calendarDisplay    CalendarDisplay? @map("calendar_display")
+  nepaliDigits       Boolean          @default(false) @map("nepali_digits")
+  photoFileId        String?          @map("photo_file_id") @db.Uuid
+  lastLoginAt        DateTime?        @map("last_login_at") @db.Timestamptz
+  disabledReason     String?          @map("disabled_reason")
+  version            Int              @default(1)
+  createdAt          DateTime         @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt          DateTime         @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
+  createdBy          String?          @map("created_by") @db.Uuid
+  updatedBy          String?          @map("updated_by") @db.Uuid
+
+  school School @relation(fields: [schoolId], references: [id], onDelete: Restrict)
+  photo  File?  @relation("UserPhoto", fields: [schoolId, photoFileId], references: [schoolId, id], onDelete: Restrict)
+
+  sessions          Session[]
+  loginAttempts     LoginAttempt[]
+  oneTimeCodes      OneTimeCode[]
+  roles             UserRole[]             @relation("UserRoleHolder")
+  rolesGranted      UserRole[]             @relation("UserRoleGranter")
+  pushSubscriptions PushSubscription[]
+  notificationPrefs UserNotificationPref[]
+  uploadedFiles     File[]                 @relation("FileUploader")
+  activity          ActivityLog[]
+  idempotencyKeys   IdempotencyKey[]
+  jobs              Job[]
+  notifications     Notification[]
+  importBatches     ImportBatch[]
+  changelogReads    UserChangelogRead[]
+  checklistSteps    SetupChecklist[]
+  supportApprovals  SupportSession[]       @relation("SupportSessionApprover")
+
+  @@unique([schoolId, id])
+  @@index([schoolId, kind, status])
+  @@map("users")
+}
+
+model Session {
+  id               String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  schoolId         String    @map("school_id") @db.Uuid
+  userId           String    @map("user_id") @db.Uuid
+  tokenHash        Bytes     @unique @map("token_hash")
+  client           String
+  expiresAt        DateTime  @map("expires_at") @db.Timestamptz
+  idleExpiresAt    DateTime  @map("idle_expires_at") @db.Timestamptz
+  supportSessionId String?   @map("support_session_id") @db.Uuid
+  ip               String?   @db.Inet
+  userAgent        String?   @map("user_agent")
+  createdAt        DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  lastSeenAt       DateTime  @default(now()) @map("last_seen_at") @db.Timestamptz
+  revokedAt        DateTime? @map("revoked_at") @db.Timestamptz
+
+  school         School          @relation(fields: [schoolId], references: [id], onDelete: Restrict)
+  user           User            @relation(fields: [schoolId, userId], references: [schoolId, id], onDelete: Cascade)
+  supportSession SupportSession? @relation(fields: [schoolId, supportSessionId], references: [schoolId, id], onDelete: Restrict)
+
+  @@unique([schoolId, id])
+  @@index([schoolId, userId])
+  @@index([expiresAt])
+  @@map("sessions")
+}
+
+model LoginAttempt {
+  id             BigInt   @id @default(autoincrement())
+  schoolId       String?  @map("school_id") @db.Uuid
+  identifierHash Bytes    @map("identifier_hash")
+  userId         String?  @map("user_id") @db.Uuid
+  ip             String   @db.Inet
+  success        Boolean
+  reason         String?
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  school School? @relation(fields: [schoolId], references: [id], onDelete: Restrict)
+  user   User?   @relation(fields: [schoolId, userId], references: [schoolId, id], onDelete: Restrict)
+
+  @@index([identifierHash, createdAt])
+  @@index([ip, createdAt])
+  @@index([schoolId, userId, createdAt])
+  @@map("login_attempts")
+}
+
+model OneTimeCode {
+  id        String     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  schoolId  String     @map("school_id") @db.Uuid
+  userId    String     @map("user_id") @db.Uuid
+  purpose   OtpPurpose
+  channel   String
+  codeHash  Bytes      @map("code_hash")
+  attempts  Int        @default(0) @db.SmallInt
+  expiresAt DateTime   @map("expires_at") @db.Timestamptz
+  usedAt    DateTime?  @map("used_at") @db.Timestamptz
+  createdAt DateTime   @default(now()) @map("created_at") @db.Timestamptz
+
+  school School @relation(fields: [schoolId], references: [id], onDelete: Restrict)
+  user   User   @relation(fields: [schoolId, userId], references: [schoolId, id], onDelete: Cascade)
+
+  @@unique([schoolId, id])
+  @@index([schoolId, userId, purpose])
+  @@map("one_time_codes")
+}
+
+model Role {
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  schoolId  String   @map("school_id") @db.Uuid
+  presetKey String?  @map("preset_key")
+  nameEn    String   @map("name_en")
+  nameNe    String?  @map("name_ne")
+  isLocked  Boolean  @default(false) @map("is_locked")
+  isActive  Boolean  @default(true) @map("is_active")
+  version   Int      @default(1)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
+  createdBy String?  @map("created_by") @db.Uuid
+  updatedBy String?  @map("updated_by") @db.Uuid
+
+  school      School           @relation(fields: [schoolId], references: [id], onDelete: Restrict)
+  permissions RolePermission[]
+  users       UserRole[]
+
+  @@unique([schoolId, id])
+  @@unique([schoolId, nameEn])
+  @@map("roles")
+}
+
+model RolePermission {
+  schoolId      String          @map("school_id") @db.Uuid
+  roleId        String          @map("role_id") @db.Uuid
+  permissionKey String          @map("permission_key")
+  scope         PermissionScope
+
+  school School @relation(fields: [schoolId], references: [id], onDelete: Restrict)
+  role   Role   @relation(fields: [schoolId, roleId], references: [schoolId, id], onDelete: Cascade)
+
+  @@id([roleId, permissionKey])
+  @@index([schoolId, roleId])
+  @@map("role_permissions")
+}
+
+model UserRole {
+  schoolId  String   @map("school_id") @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  roleId    String   @map("role_id") @db.Uuid
+  grantedBy String?  @map("granted_by") @db.Uuid
+  grantedAt DateTime @default(now()) @map("granted_at") @db.Timestamptz
+
+  school  School @relation(fields: [schoolId], references: [id], onDelete: Restrict)
+  user    User   @relation("UserRoleHolder", fields: [schoolId, userId], references: [schoolId, id], onDelete: Cascade)
+  role    Role   @relation(fields: [schoolId, roleId], references: [schoolId, id], onDelete: Cascade)
+  granter User?  @relation("UserRoleGranter", fields: [schoolId, grantedBy], references: [schoolId, id], onDelete: Restrict)
+
+  @@id([userId, roleId])
+  @@index([schoolId, roleId])
+  @@map("user_roles")
+}
+
+model PushSubscription {
+  id         String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  schoolId   String    @map("school_id") @db.Uuid
+  userId     String    @map("user_id") @db.Uuid
+  endpoint   String    @unique
+  p256dh     String
+  auth       String
+  userAgent  String?   @map("user_agent")
+  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  lastUsedAt DateTime? @map("last_used_at") @db.Timestamptz
+
+  school School @relation(fields: [schoolId], references: [id], onDelete: Restrict)
+  user   User   @relation(fields: [schoolId, userId], references: [schoolId, id], onDelete: Cascade)
+
+  @@unique([schoolId, id])
+  @@index([schoolId, userId])
+  @@map("push_subscriptions")
+}
+
+model UserNotificationPref {
+  schoolId    String                @map("school_id") @db.Uuid
+  userId      String                @map("user_id") @db.Uuid
+  templateKey String                @map("template_key")
+  channels    NotificationChannel[]
+
+  school School @relation(fields: [schoolId], references: [id], onDelete: Restrict)
+  user   User   @relation(fields: [schoolId, userId], references: [schoolId, id], onDelete: Cascade)
+
+  @@id([userId, templateKey])
+  @@map("user_notification_prefs")
+}

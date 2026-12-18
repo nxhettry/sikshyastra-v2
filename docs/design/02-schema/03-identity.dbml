@@ -45,6 +45,7 @@ Table users {
   must_change_password boolean [not null, default: false]
   totp_secret_enc bytea
   totp_enabled_at timestamptz
+  totp_last_step bigint [note: 'last accepted TOTP time step; blocks code replay']
   failed_logins smallint [not null, default: 0]
   locked_until timestamptz
   language language [note: 'null = school default']
@@ -54,6 +55,10 @@ Table users {
   last_login_at timestamptz
   disabled_reason text
   version int [not null, default: 1]
+  created_at timestamptz [not null]
+  updated_at timestamptz [not null]
+  created_by uuid [note: 'audit column, no FK']
+  updated_by uuid [note: 'audit column, no FK']
   Note: '''
   One login identity per person per school. A staff member who is also a guardian has ONE user with both a
   staff_profiles row and a guardians row (kind = STAFF). Phone is unique per school: siblings' guardian is one user.
@@ -118,6 +123,7 @@ Table roles {
   name_ne text
   is_locked boolean [not null, default: false, note: 'school_admin: cannot lose settings/roles permissions (lock-out guard)']
   is_active boolean [not null, default: true]
+  version int [not null, default: 1]
   indexes {
     (school_id, preset_key) [unique, note: 'WHERE preset_key IS NOT NULL']
     (school_id, name_en) [unique]
@@ -159,6 +165,7 @@ Table push_subscriptions {
 }
 
 Table user_notification_prefs {
+  school_id uuid [not null, ref: > schools.id, note: 'composite FK (school_id, user_id)']
   user_id uuid [not null, ref: > users.id]
   template_key text [not null]
   channels notification_channel[] [not null]

@@ -24,6 +24,10 @@ describe("parseEnv", () => {
     expect(env.SENTRY_DSN).toBeUndefined();
   });
 
+  it("treats empty values as unset", () => {
+    expect(parseEnv({ ...valid, LOG_LEVEL: "", SENTRY_DSN: "" })).toMatchObject({ LOG_LEVEL: undefined, SENTRY_DSN: undefined });
+  });
+
   it("accepts a local host with a port", () => {
     expect(parseEnv({ ...valid, APP_DOMAIN: "lvh.me:3000", S3_FORCE_PATH_STYLE: "true" })).toMatchObject({
       APP_DOMAIN: "lvh.me:3000",
