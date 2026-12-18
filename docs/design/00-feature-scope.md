@@ -14,6 +14,8 @@
 | D6 | SMS | **KreeSMS** (in-house, already used by other apps). API docs to be supplied when the SMS section is built. |
 | D7 | UI design process | Same as audit: screen list + prompts doc → screens generated externally into `screens/` → build from them. |
 | D8 | Current institute modules | All modules it has today are treated as in use: R1 must reach parity with them. |
+| D13 | Student fee account | **One account per enrollment** (whole programme), entries tagged by fiscal year. Replaces v1's one admission per academic year. |
+| D14 | Phone uniqueness | **Unique per school** (as v1). A shared parent/student phone goes on one account; the other logs in by username or email. |
 
 
 Inputs:
