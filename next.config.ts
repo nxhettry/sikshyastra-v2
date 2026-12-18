@@ -6,6 +6,7 @@ const nextConfig: NextConfig = {
   cacheComponents: true,
   partialPrefetching: true,
   poweredByHeader: false,
+  serverExternalPackages: ["pino"],
 };
 
 export default createNextIntlPlugin("./lib/server/i18n/request.ts")(nextConfig);

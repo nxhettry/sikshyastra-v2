@@ -42,6 +42,8 @@ test/           vitest
 
 ```bash
 npm install
+cp .env.example .env.local   # fill SESSION_SECRET and ENCRYPTION_KEY: openssl rand -base64 32
+npm run db:up        # Postgres 17 on :54330, S3 (SeaweedFS) on :8333
 npm run dev          # http://localhost:3000
 npm run typecheck
 npm run lint
