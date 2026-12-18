@@ -623,6 +623,15 @@ model NumberFormat {
   @@map("number_formats")
 }
 
+/// One row per scheduled task: the last slot enqueued, so only one worker enqueues each slot.
+model JobSchedule {
+  name      String   @id
+  lastSlot  String   @map("last_slot")
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
+
+  @@map("job_schedules")
+}
+
 model Job {
   id             String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   schoolId       String?   @map("school_id") @db.Uuid
@@ -636,6 +645,7 @@ model Job {
   runAfter       DateTime  @default(now()) @map("run_after") @db.Timestamptz
   attempts       Int       @default(0) @db.SmallInt
   maxAttempts    Int       @default(5) @map("max_attempts") @db.SmallInt
+  leaseId        String?   @map("lease_id") @db.Uuid
   leaseExpiresAt DateTime? @map("lease_expires_at") @db.Timestamptz
   startedAt      DateTime? @map("started_at") @db.Timestamptz
   finishedAt     DateTime? @map("finished_at") @db.Timestamptz

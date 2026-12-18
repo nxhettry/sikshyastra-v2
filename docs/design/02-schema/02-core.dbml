@@ -161,6 +161,7 @@ Table jobs {
   run_after timestamptz [not null]
   attempts smallint [not null, default: 0]
   max_attempts smallint [not null, default: 5]
+  lease_id uuid [note: 'fencing token of the current claim; a worker whose lease expired cannot finish the job']
   lease_expires_at timestamptz
   started_at timestamptz
   finished_at timestamptz
@@ -170,7 +171,18 @@ Table jobs {
     (status, run_after)
     (school_id, type, created_at)
   }
-  Note: 'Claimed by the worker with FOR UPDATE SKIP LOCKED; handler runs in runWithSchool(school_id).'
+  Note: '''
+  Claimed by the worker with FOR UPDATE SKIP LOCKED; handler runs in runWithSchool(school_id).
+  dedupe_key is stored prefixed with the school id (or "platform") so keys never match across schools.
+  attempts counts claims: a run whose worker died still counts.
+  '''
+}
+
+Table job_schedules {
+  name text [pk]
+  last_slot text [not null, note: 'e.g. 2026-12-18 or every-60-499331; moved forward by exactly one worker per slot']
+  updated_at timestamptz [not null]
+  Note: 'Platform table. Taking a slot and enqueueing its jobs share one transaction.'
 }
 
 Table notification_templates {

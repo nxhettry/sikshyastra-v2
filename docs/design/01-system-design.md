@@ -335,6 +335,14 @@ One `jobs` table, claimed by the worker with `FOR UPDATE SKIP LOCKED`. On a VPS 
 
 The scheduler runs inside the worker. A job's handler always runs inside `runWithSchool(job.schoolId)`. A scheduled run inserts one job per school, so a failing school never blocks the others.
 
+**Implementation (1.9).** Core in `lib/server/core/jobs/` (`queue.ts`: enqueue/status/cancel; `runner.ts`: claim, lease, finish), the process in `worker/` (`index.ts`, `worker.ts`, `scheduler.ts`, `registry.ts`, `handlers/`).
+
+- Claiming increments `attempts` and sets a fresh `lease_id`; the 60 s lease is renewed every 20 s while the handler runs. Every write a run makes to its job (progress, finish) is fenced on `lease_id` and `status = RUNNING`, so a paused or killed worker's late result is discarded, and cancelling a running job aborts it at the next renewal.
+- A run that throws is retried after 30 s × 2ⁿ (capped at 1 h) until `max_attempts`; `PermanentJobError`, an unknown type or an invalid payload fail at once. Handlers get an `AbortSignal` (timeout, cancel, lost lease, shutdown) and must be idempotent.
+- SIGTERM stops claiming, gives running jobs 25 s, then aborts them back to `QUEUED` without counting the attempt.
+- Schedules (`every(n)`, `dailyAt("HH:MM")` NPT) record their slot in `job_schedules` in the same transaction that enqueues, so each slot runs once across workers. Current: `IDEMPOTENCY_PURGE` hourly, `FILES_PURGE` daily 02:30.
+- The UI polls through `useJobStatus(jobId)` (`lib/client/hooks`); its route `GET /api/jobs/[id]` arrives with sessions (4.x).
+
 ---
 
 ## 11. Biometric attendance

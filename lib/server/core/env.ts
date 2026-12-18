@@ -43,6 +43,9 @@ export const envSchema = z.object({
     .default("false")
     .transform((v) => v === "true"),
 
+  /** Jobs the worker runs at once. */
+  JOB_CONCURRENCY: unsetIfEmpty(z.coerce.number().int().min(1).max(32).default(4)),
+
   SENTRY_DSN: optionalString,
 });
 

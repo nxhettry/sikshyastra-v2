@@ -12,6 +12,8 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
+    "worker": "node --env-file-if-exists=.env.local --import tsx --conditions=react-server worker/index.ts",
+    "worker:dev": "tsx watch --env-file-if-exists=.env.local --conditions=react-server worker/index.ts",
     "lint": "eslint",
     "typecheck": "next typegen && tsc --noEmit",
     "test": "vitest run",
@@ -29,6 +31,7 @@
     "@prisma/adapter-pg": "^7.10.1",
     "@prisma/client": "^7.10.1",
     "@sikshyastra/bs-calendar": "*",
+    "@tanstack/react-query": "^5.108.8",
     "next": "16.5.0",
     "next-intl": "^4.17.4",
     "pg": "^8.23.1",
@@ -36,6 +39,7 @@
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "server-only": "^0.0.1",
+    "tsx": "^4.23.16",
     "zod": "^4.6.7"
   },
   "devDependencies": {
@@ -55,6 +59,7 @@
     "prisma@7.10.1": true,
     "@parcel/watcher@2.6.0": false,
     "@swc/core@1.16.31": false,
-    "fsevents@2.3.3": false
+    "fsevents@2.3.3": false,
+    "esbuild@0.28.2": true
   }
 }
