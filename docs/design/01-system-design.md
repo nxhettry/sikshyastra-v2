@@ -114,7 +114,7 @@ flowchart LR
 
 | Component | Tech | Responsibility |
 |---|---|---|
-| **Pages** (`app/`) | Next.js 16 App Router, Mantine + Tabler icons, TanStack Query | All screens for staff, PWA users and the platform console. Same origin as the API, so session cookies are first-party and `SameSite=Lax`. Data is fetched only through feature hooks (`useStudents`, `useMarkSheet`…) built on TanStack Query with explicit cache keys and invalidation (project rule). |
+| **Pages** (`app/`) | Next.js 16 App Router, Mantine + Tabler icons, TanStack Query, TanStack Table + Virtual (DataTable) | All screens for staff, PWA users and the platform console. Same origin as the API, so session cookies are first-party and `SameSite=Lax`. Data is fetched only through feature hooks (`useStudents`, `useMarkSheet`…) built on TanStack Query with explicit cache keys and invalidation (project rule). |
 | **API** (`app/api/**/route.ts` → `lib/server/**`) | Route handlers, Prisma, zod | Thin handlers: resolve tenant → load session → check permission and module toggle → parse with zod → call a service. Services hold the business rules. `lib/server` imports `server-only`. |
 | **Worker** (`worker/` entry, same Docker image) | Node process, Postgres job table | Runs queued jobs and the scheduler (§10). A separate container so a slow export or SMS burst never blocks web requests. |
 | **Shared packages** (`packages/*`, npm workspaces) | TypeScript, no host-timezone reads | `@sikshyastra/bs-calendar`: ported from restrofuel-audit's package (BS 2000–2089 table, Nepal day keys, BS months, fiscal year Shrawan–Ashadh, academic session `2083/84`, report presets). `@sikshyastra/grading`: the pure assessment engine (§7), kept separate so it can be tested exhaustively. |

@@ -1,0 +1,55 @@
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 22px;
+  padding: 0 8px;
+  border-radius: 6px;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.success {
+  background: #ecfdf3;
+  color: #067647;
+}
+
+.warning {
+  background: #fffaeb;
+  color: #93370d;
+}
+
+.neutral {
+  background: var(--mantine-color-gray-1);
+  color: var(--mantine-color-gray-7);
+}
+
+.locked {
+  background: var(--mantine-color-navy-0);
+  color: var(--mantine-color-navy-6);
+}
+
+.danger {
+  background: #fef3f2;
+  color: #b42318;
+}
+
+.info {
+  background: #eff6ff;
+  color: #175cd3;
+}
+
+.void {
+  background: var(--mantine-color-gray-1);
+  color: var(--mantine-color-gray-6);
+  text-decoration: line-through;
+}
+
+@media print {
+  .badge {
+    background: none;
+    border: 1px solid currentColor;
+  }
+}

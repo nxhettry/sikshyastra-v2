@@ -19,7 +19,7 @@ Each school runs on its own subdomain: `<school>.sikshyastra.com`.
 ## Stack
 
 Next.js 16 (App Router, route handlers for the API) · React 19 · TypeScript (strict) · Mantine + Tabler icons ·
-TanStack Query · Prisma 7 + PostgreSQL 17 · Vitest · Docker Compose on a VPS (app + worker + Postgres + Caddy) ·
+TanStack Query, Table and Virtual · Prisma 7 + PostgreSQL 17 · Vitest · Docker Compose on a VPS (app + worker + Postgres + Caddy) ·
 Cloudflare R2 for files.
 
 ## Layout
@@ -44,7 +44,9 @@ test/           vitest
 npm install
 cp .env.example .env.local   # fill SESSION_SECRET and ENCRYPTION_KEY: openssl rand -base64 32
 npm run db:up        # Postgres 17 on :54330, S3 (SeaweedFS) on :8333
-npm run dev          # http://localhost:3000
+npm run db:migrate   # apply migrations
+npm run db:seed:demo # local demo school: http://koshivalley.lvh.me:3000 (UI kit at /kit)
+npm run dev          # http://lvh.me:3000 (site), console.lvh.me:3000, <slug>.lvh.me:3000
 npm run worker:dev   # background jobs + scheduler
 npm run typecheck
 npm run lint
