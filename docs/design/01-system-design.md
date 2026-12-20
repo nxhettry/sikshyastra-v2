@@ -176,7 +176,7 @@ The resolved `schoolId` is passed to route handlers in a signed internal header 
 - Each host is rewritten into its own namespace (`/school`, `/console`, `/site`; APIs under `/api/school`, `/api/console`), so a path belonging to another host 404s. `/api/healthz` is served on every host.
 - School lookups (slug, or verified `school_domains.host`) and the global switch are cached per process for 10 s; `forgetResolvedHosts()` clears them after a console change.
 - Gates, in order: unknown or ARCHIVED → 404 `NOT_FOUND`; global or school maintenance → 503 `MAINTENANCE` (`Retry-After: 300`, message in details); SUSPENDED → 403 `SUSPENDED`; READ_ONLY → non-GET 403 `READ_ONLY` except `/api/auth/*`. ONBOARDING and GRACE pass. Pages get the same status as plain text until the gate screens exist; APIs get the JSON error shape.
-- The proxy always deletes an incoming `x-sk-tenant` and sets its own, HMAC-signed (60 s). Routes use `schoolHandler` / `consoleHandler` (`tenant-route.ts`), which trust only that header and run inside `runWithSchool` / `runAsPlatform`; pages use `pageTenant()`.
+- The proxy always deletes an incoming `x-sk-tenant` and sets its own, HMAC-signed (60 s). Routes use `schoolHandler` / `publicSchoolHandler` / `consoleHandler` (`tenant-route.ts`), which trust only that header and run inside `runWithSchool` / `runAsPlatform`; pages use `pageTenant()`.
 
 ### 4.2 Login
 
@@ -187,6 +187,14 @@ The resolved `schoolId` is passed to route handlers in a signed internal header 
 - First login of bulk-created users: one-time setup link or temporary password, forced change.
 - Rate limits: 10 attempts / 15 min per identifier+IP; account soft-lock after 10 failures for 15 min; all failures logged.
 
+**Implementation (2.2).** `lib/server/auth/`: `POST /api/auth/login` and `/api/auth/logout` (`publicSchoolHandler`).
+
+- The identifier is read as a Nepali mobile (any common form → `+977…`), else an email if it has `@`, else a username; email and username match case-insensitively.
+- argon2id (`@node-rs/argon2`, 19 MiB / t=2 / p=1); v1 bcrypt hashes (`bcryptjs`) and weaker argon2 parameters are rehashed on the next successful login. Unknown identifiers spend the same hashing time.
+- Rate limit counts failed `login_attempts` for (sha256 of the normalised identifier, IP) in the last 15 min → 429 with `Retry-After`. Lockout is `users.locked_until` (status stays ACTIVE) → 423; a lockout writes `auth.lockout` to the activity log, sign-in and sign-out write `auth.login` / `auth.logout`.
+- Wrong details, unknown identifiers and users without a password get the same 401. A disabled account is named (403, `details.reason = account_disabled`) only after the right password.
+- `AUTH_PURGE` (daily 02:45) drops login attempts after 180 days and sessions ended over 30 days ago.
+
 ### 4.3 Sessions
 
 Same pattern as restrofuel-audit: opaque 256-bit token in an `HttpOnly; Secure; SameSite=Lax` cookie scoped to the school host; only its SHA-256 is stored.
@@ -194,8 +202,11 @@ Same pattern as restrofuel-audit: opaque 256-bit token in an `HttpOnly; Secure; 
 | Client | Absolute expiry | Idle timeout |
 |---|---|---|
 | Staff web | 12 h | 2 h |
-| PWA (student, guardian, instructor on mobile) | 60 days | 14 days |
+| Web, "Remember this device" | 30 days | 7 days |
+| PWA (the installed app, any user) | 60 days | 14 days |
 | Platform console | 8 h | 1 h |
+
+The installed app says so at login (`display-mode: standalone`), which gives a PWA session; a browser tab is always WEB. Without "Remember this device" the web cookie ends with the browser session. The cookie is `__Host-sk_session` over https (`sk_session` on local http). `last_seen_at` and the idle deadline move at most once a minute.
 
 Every request re-checks `user.status = ACTIVE` and the school's state. Disabling a user, changing their roles or resetting their password revokes their sessions in the same transaction. Users see and revoke their active sessions in settings. CSRF: `SameSite` + `Origin` check on every non-GET.
 
@@ -441,7 +452,7 @@ The v1 production dump that was committed to `main` (`prod_data_copy.sql`) is **
 - Secrets only in env on the server (`DATABASE_URL`, `SESSION_SECRET`, `ENCRYPTION_KEY`, `R2_*`, `KREESMS_*`, `SMTP_*`, `JOB_*`); never `NEXT_PUBLIC_`.
 - Sensitive fields (citizenship number, bank account, TOTP secrets, device secrets) encrypted at rest with AES-256-GCM; masked in lists; visible only with a dedicated permission.
 - `activity_log`: append-only (trigger rejects UPDATE/DELETE), per school, covering logins, permission changes, money events, marks changes, exports, support sessions.
-- Security headers: CSP, HSTS, `X-Frame-Options: DENY`, `Referrer-Policy`.
+- Security headers: CSP, HSTS, `X-Frame-Options: DENY`, `Referrer-Policy`, set by the proxy on every response (`security-headers.ts`). The CSP allows inline scripts (`'unsafe-inline'`): cacheComponents prerenders static shells, which cannot carry a per-request nonce; everything else is limited to this origin plus the storage endpoint, with `frame-ancestors 'none'` and `object-src 'none'`.
 - Exports and bulk downloads are logged with row counts.
 - Postgres not exposed outside the Docker network; backups encrypted in R2; restore tested quarterly.
 

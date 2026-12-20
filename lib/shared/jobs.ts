@@ -1,5 +1,5 @@
 /** Job types the worker knows. Add a type here and its handler in `worker/registry.ts` together. */
-export const JOB_TYPES = ["NOOP", "IDEMPOTENCY_PURGE", "FILES_PURGE"] as const;
+export const JOB_TYPES = ["NOOP", "IDEMPOTENCY_PURGE", "FILES_PURGE", "AUTH_PURGE"] as const;
 export type JobType = (typeof JOB_TYPES)[number];
 
 export const JOB_STATUSES = ["QUEUED", "RUNNING", "DONE", "FAILED", "CANCELLED"] as const;

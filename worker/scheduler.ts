@@ -35,6 +35,7 @@ export const dailyAt = (clock: string) => {
 export const SCHEDULES: Schedule[] = [
   { name: "idempotency-purge", slot: every(60), scope: "platform", job: { type: "IDEMPOTENCY_PURGE", payload: {} } },
   { name: "files-purge", slot: dailyAt("02:30"), scope: "platform", job: { type: "FILES_PURGE", payload: {} } },
+  { name: "auth-purge", slot: dailyAt("02:45"), scope: "platform", job: { type: "AUTH_PURGE", payload: {} } },
 ];
 
 /** Records the slot; true only for the one caller that moved it forward. */

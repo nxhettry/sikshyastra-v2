@@ -922,6 +922,7 @@ model Session {
   userId           String    @map("user_id") @db.Uuid
   tokenHash        Bytes     @unique @map("token_hash")
   client           String
+  remember         Boolean   @default(false)
   expiresAt        DateTime  @map("expires_at") @db.Timestamptz
   idleExpiresAt    DateTime  @map("idle_expires_at") @db.Timestamptz
   supportSessionId String?   @map("support_session_id") @db.Uuid

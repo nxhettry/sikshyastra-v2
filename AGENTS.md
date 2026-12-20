@@ -24,8 +24,9 @@ Project rules for any coding agent. The design documents in `docs/design/` are t
 - Money is `numeric(14,2)` / `Prisma.Decimal`, never `number` arithmetic on floats.
 - Dates: business days as Nepal day keys, BS via `@sikshyastra/bs-calendar`. No host-timezone reads.
 - Hosts map to route namespaces: school pages in `app/school/**`, school APIs in `app/api/school/**` wrapped in
-  `schoolHandler`; console in `app/console/**` and `app/api/console/**` with `consoleHandler`. Never read the Host
-  header in a route: use the signed tenant (`schoolHandler`, `pageTenant()`).
+  `schoolHandler` (requires a live session, 401 otherwise) or `publicSchoolHandler` (sign-in, password reset only);
+  console in `app/console/**` and `app/api/console/**` with `consoleHandler`. Never read the Host header in a route:
+  use the signed tenant (`schoolHandler`, `pageTenant()`). Pages behind sign-in call `requirePageSession()` inside `<Suspense>`.
 - Background work is a job: `enqueueJob(tx, …)` inside the transaction that makes the change; handlers live in
   `worker/handlers/`, are registered in `worker/registry.ts` and `JOB_TYPES`, and must be idempotent.
 - All UI text goes through i18n (`messages/en.json`, `messages/ne.json`).

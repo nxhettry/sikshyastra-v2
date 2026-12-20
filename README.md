@@ -43,9 +43,10 @@ test/           vitest
 ```bash
 npm install
 cp .env.example .env.local   # fill SESSION_SECRET and ENCRYPTION_KEY: openssl rand -base64 32
-npm run db:up        # Postgres 17 on :54330, S3 (SeaweedFS) on :8333
+npm run db:up        # optional: Postgres 17 on :54330 + S3 (SeaweedFS) on :8333 in Docker
+                     # or point DATABASE_URL / TEST_DATABASE_URL at a native Postgres (test DB name must end in _test)
 npm run db:migrate   # apply migrations
-npm run db:seed:demo # local demo school: http://koshivalley.lvh.me:3000 (UI kit at /kit)
+npm run db:seed:demo # local demo school: http://koshivalley.lvh.me:3000 (UI kit at /kit), sign in as admin / Koshi@2083
 npm run dev          # http://lvh.me:3000 (site), console.lvh.me:3000, <slug>.lvh.me:3000
 npm run worker:dev   # background jobs + scheduler
 npm run typecheck

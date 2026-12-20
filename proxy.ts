@@ -1,24 +1,11 @@
 import { type NextRequest, NextResponse } from "next/server";
-import { gate } from "@/lib/server/core/gate";
+import { type GateDecision, gate } from "@/lib/server/core/gate";
 import { signTenant, TENANT_HEADER } from "@/lib/server/core/host-tenant";
 import { errorResponse } from "@/lib/server/core/http";
 import { requestIdFrom } from "@/lib/server/core/request";
+import { applySecurityHeaders } from "@/lib/server/core/security-headers";
 
-/** Host → school, gates and namespace rewrite for every request (design §4.1). */
-export async function proxy(req: NextRequest) {
-  const requestId = requestIdFrom(req.headers);
-  const headers = new Headers(req.headers);
-  // Only the proxy may say which tenant a request belongs to.
-  headers.delete(TENANT_HEADER);
-  headers.set("x-request-id", requestId);
-
-  let decision;
-  try {
-    decision = await gate(req);
-  } catch (err) {
-    return errorResponse(err, requestId);
-  }
-
+const respond = (req: NextRequest, decision: GateDecision, headers: Headers, requestId: string): Response => {
   switch (decision.type) {
     case "next":
       return NextResponse.next({ request: { headers } });
@@ -31,7 +18,7 @@ export async function proxy(req: NextRequest) {
         res.headers.set("x-request-id", requestId);
         return res;
       }
-      // Plain until the gate screens exist (they come with the UI kit).
+      // Plain until the gate screens exist.
       return new NextResponse(error.message, {
         status: error.status,
         headers: { "content-type": "text/plain; charset=utf-8", "x-request-id": requestId, ...error.headers },
@@ -44,6 +31,24 @@ export async function proxy(req: NextRequest) {
       return NextResponse.rewrite(url, { request: { headers } });
     }
   }
+};
+
+/** Host → school, gates, namespace rewrite and security headers for every request (design §4.1, §18). */
+export async function proxy(req: NextRequest) {
+  const requestId = requestIdFrom(req.headers);
+  const headers = new Headers(req.headers);
+  // Only the proxy may say which tenant a request belongs to.
+  headers.delete(TENANT_HEADER);
+  headers.set("x-request-id", requestId);
+
+  let res: Response;
+  try {
+    res = respond(req, await gate(req), headers, requestId);
+  } catch (err) {
+    res = errorResponse(err, requestId);
+  }
+  applySecurityHeaders(res.headers);
+  return res;
 }
 
 export const config = {

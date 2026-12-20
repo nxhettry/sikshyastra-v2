@@ -9,12 +9,15 @@ export class ApiError extends Error {
   readonly code: string;
   readonly fields: ApiFieldError[];
   readonly details: unknown;
-  constructor(status: number, code: string, message: string, details?: unknown) {
+  /** Seconds from a `Retry-After` header (rate limits, lockouts, maintenance). */
+  readonly retryAfter: number | null;
+  constructor(status: number, code: string, message: string, details?: unknown, retryAfter: number | null = null) {
     super(message);
     this.name = "ApiError";
     this.status = status;
     this.code = code;
     this.details = details;
+    this.retryAfter = retryAfter;
     this.fields = Array.isArray(details) ? details.filter((d): d is ApiFieldError => typeof d?.path === "string") : [];
   }
 }
@@ -42,7 +45,14 @@ export async function api<T>(
   const data = await res.json().catch(() => null);
   if (!res.ok) {
     const e = data?.error;
-    throw new ApiError(res.status, e?.code ?? "HTTP", e?.message ?? "Something went wrong. Please try again.", e?.details);
+    const retryAfter = Number(res.headers.get("retry-after"));
+    throw new ApiError(
+      res.status,
+      e?.code ?? "HTTP",
+      e?.message ?? "Something went wrong. Please try again.",
+      e?.details,
+      Number.isFinite(retryAfter) && retryAfter > 0 ? retryAfter : null,
+    );
   }
   return data as T;
 }

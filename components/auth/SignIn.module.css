@@ -1,0 +1,97 @@
+.page {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  min-height: 100dvh;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  padding: 64px clamp(32px, 7vw, 110px);
+  background: var(--mantine-color-navy-6);
+  color: var(--mantine-color-white);
+}
+
+.logo {
+  width: 88px;
+  height: 88px;
+  object-fit: contain;
+}
+
+.schoolName {
+  color: inherit;
+  font-size: clamp(32px, 3.6vw, 56px);
+  font-weight: 700;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+}
+
+.place {
+  margin-top: 12px;
+  color: var(--mantine-color-navy-2);
+  font-size: 20px;
+}
+
+.rule {
+  width: 150px;
+  height: 3px;
+  border-radius: 2px;
+  background: var(--mantine-color-navy-4);
+}
+
+.features {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.features li {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  font-size: 18px;
+}
+
+.main {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: 48px clamp(24px, 3vw, 50px);
+  background: var(--mantine-color-gray-0);
+}
+
+.card {
+  width: 100%;
+  max-width: 670px;
+  padding: 48px;
+  border: 1px solid var(--mantine-color-gray-2);
+  border-radius: var(--mantine-radius-lg);
+  background: var(--mantine-color-white);
+}
+
+.footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  max-width: 670px;
+  margin-top: 40px;
+  color: var(--mantine-color-gray-6);
+}
+
+@media (max-width: 900px) {
+  .page {
+    grid-template-columns: 1fr;
+  }
+
+  .brand {
+    padding: 32px 24px;
+  }
+
+  .features {
+    display: none;
+  }
+
+  .card {
+    padding: 28px 20px;
+  }
+}

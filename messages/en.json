@@ -157,5 +157,40 @@
     "assessed": "Assessed",
     "collected": "Collected",
     "balance": "Balance"
+  },
+  "auth": {
+    "signIn": {
+      "title": "Sign in",
+      "identifier": "Phone, username or email",
+      "password": "Password",
+      "showPassword": "Show password",
+      "hidePassword": "Hide password",
+      "remember": "Remember this device",
+      "submit": "Sign in",
+      "forgot": "Forgot password?",
+      "poweredBy": "Powered by <b>Sikshyastra</b>",
+      "pageTitle": "Sign in"
+    },
+    "brand": {
+      "features": {
+        "classes": "Manage classes and attendance",
+        "results": "Record practicals and exam results",
+        "fees": "Track fees and scholarships"
+      },
+      "affiliation": {
+        "CONSTITUENT": "CTEVT constituent school",
+        "PARTNERSHIP": "CTEVT partnership school",
+        "TECS": "Technical school (TECS)",
+        "PRIVATE_AFFILIATED": "Affiliated to CTEVT"
+      }
+    },
+    "errors": {
+      "invalid": "The phone, username, email or password is incorrect.",
+      "locked": "Too many wrong passwords. Try again in {minutes, plural, one {# minute} other {# minutes}}.",
+      "rateLimited": "Too many attempts. Try again in {minutes, plural, one {# minute} other {# minutes}}.",
+      "disabled": "This account has been disabled. Contact your school office."
+    },
+    "signOut": "Sign out",
+    "signedInAs": "Signed in as {name}"
   }
 }
