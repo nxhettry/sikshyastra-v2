@@ -34,3 +34,7 @@ prod_data*.sql
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# screen designs stay local (large images)
+/screens/**/*.png
+/screens/**/*.pdf
